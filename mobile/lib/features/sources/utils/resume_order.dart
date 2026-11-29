@@ -29,11 +29,13 @@ String? lastTouchedKey(List<SourceChapterSummary> order, Map<String, SourceChapt
 }
 
 /// Where Continue goes after finishing `order[i]`: the next chapter that is not another upload of the
-/// same number and not already read; null when everything after it is read.
-int? nextUnreadAfter(List<SourceChapterSummary> order, int i, Map<String, SourceChapterProgress> progress) {
+/// same number, not already read and not still in early access (opening it would only show the countdown); null when everything
+/// after it is read or shut.
+int? nextUnreadAfter(List<SourceChapterSummary> order, int i, Map<String, SourceChapterProgress> progress, {DateTime? now}) {
   final n = order[i].number;
   for (var j = i + 1; j < order.length; j++) {
     if (n != null && order[j].number == n) continue;
+    if (order[j].isLocked(now)) continue;
     if (!(progress[order[j].id]?.completed ?? false)) return j;
   }
   return null;
