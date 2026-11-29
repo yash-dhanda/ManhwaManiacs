@@ -11,6 +11,7 @@ import 'package:manhwamaniacs/features/profiles/providers/profiles_providers.dar
 import 'package:manhwamaniacs/features/settings/providers/settings_provider.dart' show setupCompletedProvider;
 import 'package:manhwamaniacs/skins/back_parent.dart';
 import 'package:manhwamaniacs/skins/contract.g.dart';
+import 'package:manhwamaniacs/skins/discover_for_me_route.dart';
 import 'package:manhwamaniacs/skins/glass/dev/auth_fixtures.dart';
 import 'package:manhwamaniacs/skins/glass/dev/calibration_page.dart';
 import 'package:manhwamaniacs/skins/glass/dev/engine_probe_page.dart';
@@ -32,6 +33,7 @@ import 'package:manhwamaniacs/skins/glass/screens/auth/setup_screen.dart';
 import 'package:manhwamaniacs/skins/glass/screens/circle/circle_screen.dart';
 import 'package:manhwamaniacs/skins/glass/screens/circle/friend_sheet.dart';
 import 'package:manhwamaniacs/skins/glass/screens/dialogue/dialogue_screen.dart';
+import 'package:manhwamaniacs/skins/glass/screens/discover_for_me/discover_for_me_screen.dart';
 import 'package:manhwamaniacs/skins/glass/screens/home/home_screen.dart';
 import 'package:manhwamaniacs/skins/glass/screens/library/collection_screen.dart';
 import 'package:manhwamaniacs/skins/glass/screens/library/library_hub.dart';
@@ -333,6 +335,12 @@ GoRouter buildGlassRouter(Ref ref) {
             _screen(ScreenId.tonight, (s) => const GlassHomeScreen()),
             _screen(ScreenId.updates, (s) => GlassUpdatesScreen(initialTab: s.uri.queryParameters['tab'])),
             _screen(ScreenId.picks, (s) => ForYouScreen(genre: s.uri.queryParameters['genre'])),
+            // Beside the ScreenId map: the contract is shared with the web client, which has no such screen.
+            GoRoute(
+              path: kDiscoverForMePath,
+              name: kDiscoverForMeName,
+              pageBuilder: (context, state) => glassPage(state, const GlassDiscoverForMeScreen()),
+            ),
           ]),
           branch(GlassTab.library, [
             // The Library hub (mobile/32): one page key for every section path, so a pager settle replaces the location and the

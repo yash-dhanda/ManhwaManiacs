@@ -43,6 +43,16 @@ Map<String, dynamic> _full() => {
 
 void main() {
   group('WorldItem.fromJson', () {
+    test('tags: present, capped at eight, null, absent and the wrong type', () {
+      final many = [for (var i = 0; i < 12; i++) 'Tag $i'];
+      expect(WorldItem.fromJson({..._full(), 'tags': ['Regression', ' ', 4, 'Reincarnation']}).tags, ['Regression', 'Reincarnation']);
+      expect(WorldItem.fromJson({..._full(), 'tags': many}).tags, many.take(8));
+      expect(WorldItem.fromJson({..._full(), 'tags': null}).tags, isEmpty);
+      expect(WorldItem.fromJson({..._full(), 'tags': 'Regression'}).tags, isEmpty);
+      expect(WorldItem.fromJson(_full()).tags, isEmpty);
+      expect(const WorldItem(title: 'x').tags, isEmpty);
+    });
+
     test('reads every field of the contract example', () {
       final item = WorldItem.fromJson(_full());
 
