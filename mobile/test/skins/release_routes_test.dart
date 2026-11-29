@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:manhwamaniacs/features/auth/utils/route_guard.dart' show kSplashHoldPath;
 import 'package:manhwamaniacs/skins/contract.g.dart';
+import 'package:manhwamaniacs/skins/discover_for_me_route.dart';
 import 'package:manhwamaniacs/skins/glass/screens/you/you_screen.dart';
 import 'package:manhwamaniacs/skins/glass/shell/shell_providers.dart';
 
@@ -30,6 +31,8 @@ void expectNoHarness(String where) {
 void expectReleaseRouteTable(GoRouter router, String skin) {
   final aliases = {
     kSplashHoldPath,
+    // Beside the ScreenId map: the contract is shared with the web client, which has no such screen.
+    kDiscoverForMePath,
     ...Routes.readerAliases,
     ...Routes.novelAliases,
     ...Routes.libraryAliases,

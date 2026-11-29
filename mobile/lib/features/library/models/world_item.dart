@@ -28,6 +28,7 @@ class WorldItem {
     this.ambient,
     this.shelf = false,
     this.author,
+    this.tags = const [],
   });
 
   final int anilistId;
@@ -69,6 +70,10 @@ class WorldItem {
   final bool shelf;
   final String? author;
 
+  /// Finer-grained than [genres] ("Regression", "Reincarnation"); the server sends up to 8, and only
+  /// Discover for me asks for them. Empty everywhere else.
+  final List<String> tags;
+
   /// `kind: source` rows of `POST /library/suggest`, as a Shelf card.
   factory WorldItem.fromShelfJson(Map<String, dynamic> json) {
     final source = _text(json['source']) ?? '';
@@ -106,6 +111,7 @@ class WorldItem {
         ],
         why: _text(json['why']),
         ambient: Ambient.tryParse(json['ambient']),
+        tags: _strings(json['tags']).take(8).toList(),
       );
 
   // ── Card rules (the contract's, shared by every card on the page) ────────

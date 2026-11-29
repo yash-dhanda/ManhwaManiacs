@@ -4,7 +4,7 @@ import 'package:manhwamaniacs/skins/glass/shell/shell_providers.dart';
 
 void main() {
   test('tabOf classifies every branch path', () {
-    for (final p in ['/', '/updates', '/library/recommendations']) {
+    for (final p in ['/', '/updates', '/library/recommendations', '/discover/for-me']) {
       expect(tabOf(p), GlassTab.home, reason: p);
     }
     for (final p in ['/library', '/library/browse', '/library/collections', '/library/collections/4', '/library/history', '/library/bookmarks', '/downloads', '/collections']) {

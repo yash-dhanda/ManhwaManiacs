@@ -27,6 +27,7 @@ import 'package:manhwamaniacs/skins/cinematic/stock.dart';
 import 'package:manhwamaniacs/skins/cinematic/tokens.g.dart';
 import 'package:manhwamaniacs/skins/cinematic/type.dart';
 import 'package:manhwamaniacs/skins/contract.g.dart';
+import 'package:manhwamaniacs/skins/discover_for_me_route.dart';
 import 'package:manhwamaniacs/skins/skins.dart';
 
 /// One row of the palette.
@@ -170,6 +171,7 @@ class _CinePaletteState extends ConsumerState<CinePalette> {
       ('10', 'The Numbers', Routes.numbers()),
       ('11', 'Circle', Routes.circle()),
       ('12', 'Picks', Routes.picks()),
+      ('', 'Discover for me', kDiscoverForMePath),
       ('', 'Index', Routes.indexHub()),
       ('', 'Profiles', Routes.profilesManage()),
       ('', 'Settings', Routes.settings()),
