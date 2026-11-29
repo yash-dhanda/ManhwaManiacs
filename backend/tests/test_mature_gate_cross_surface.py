@@ -963,6 +963,19 @@ NOT_SERIES_DERIVED = {
         "per-genre AI cache holds titles only and is gated when served. Walked "
         "in tests/test_discover_genre.py"
     ),
+    "/discover/feed": (
+        "the Discover for me deck: AniList-sourced WorldItems built by the same "
+        "WorldRecs path. Every candidate passes the 18+ gate (isAdult and "
+        "Hentai dropped while it is shut; the adult-comfort answer only "
+        "narrows it further and cannot open it) and the prohibited-tag rule "
+        "(genres AND tags, gate or no gate); a mature source is never named in "
+        "``available`` to a shut gate. Walked in tests/test_discover_api.py"
+    ),
+    "/discover/interview": (
+        "the question catalogue and the caller's own answers (option ids and "
+        "typed titles); no catalog or source data"
+    ),
+    "/discover/interview/next": "one question from the same catalogue",
 }
 
 #: Every path this file actually drives, taken from the tables above so the

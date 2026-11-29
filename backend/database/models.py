@@ -1481,7 +1481,7 @@ class SourceBrowseCache(Base):
 class WorldCatalogCache(Base):
     """Answers from the worldwide catalogs (AniList, MangaUpdates), by key.
 
-    ``key`` names the lookup ("al:search:<title>", "al:recs:<id>",
+    ``key`` names the lookup ("al:search:<title>", "al:recs2:<id>",
     "mu:<title>") and ``payload`` is its JSON answer, so a recommendation page
     does not re-ask two public APIs the same question on every visit. Purely a
     cache: any row may be deleted at any time, a backup drops the table
@@ -1648,6 +1648,66 @@ class AiFeedback(Base):
     series_key: Mapped[str | None] = mapped_column(String(512))
     tag: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)
+
+
+class DiscoverSwipe(Base):
+    """A profile's verdict on one "Discover for me" card (owned data).
+
+    One row per profile and title, so swiping the same card again replaces the
+    verdict. The verdict itself also lands in ``ai_feedback`` (that is what the
+    other surfaces read); this row keeps what ``ai_feedback`` has no column
+    for: the genres and tags the client echoed, which are what the deck learns
+    its affinities from without asking AniList again.
+    """
+
+    __tablename__ = "discover_swipes"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "profile_id"],
+            ["reading_profiles.user_id", "reading_profiles.id"],
+            ondelete="CASCADE",
+            name="fk_discover_swipes_scope",
+        ),
+        UniqueConstraint(
+            "user_id", "profile_id", "anilist_id", name="uq_discover_swipes_target"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    profile_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    anilist_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    action: Mapped[str] = mapped_column(String(16), nullable=False)
+    genres: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    tags: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)
+
+
+class DiscoverServed(Base):
+    """The newest cards a profile's deck has shown (owned data, bounded).
+
+    A card scrolled past without a verdict must not come straight back next
+    session, so every served id is remembered -- the newest
+    ``services.discover_service.SERVED_KEEP`` per profile, pruned on write.
+    """
+
+    __tablename__ = "discover_served"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "profile_id"],
+            ["reading_profiles.user_id", "reading_profiles.id"],
+            ondelete="CASCADE",
+            name="fk_discover_served_scope",
+        ),
+        UniqueConstraint(
+            "user_id", "profile_id", "anilist_id", name="uq_discover_served_target"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    profile_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    anilist_id: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class ReaderPageAnnotation(Base):

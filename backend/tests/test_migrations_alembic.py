@@ -14,6 +14,7 @@ import logging
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import pytest
 from alembic.runtime.migration import MigrationContext
 from alembic.autogenerate import compare_metadata
 from sqlalchemy import create_engine, inspect, text
@@ -23,7 +24,7 @@ from database.models import Base
 from database.session import run_alembic_migrations
 
 _BASELINE = "0001_source_native"
-_HEAD = "0029_drop_stale_rating_popular_rows"
+_HEAD = "0030_discover_swipes"
 
 # Every revision, oldest first. A new migration is added here deliberately —
 # the point of the guard is that revisions arrive on purpose, not that there is
@@ -58,6 +59,7 @@ _REVISIONS = [
     "0027_notification_locked_until.py",
     "0028_drop_stale_latest_browse_rows.py",
     "0029_drop_stale_rating_popular_rows.py",
+    "0030_discover_swipes.py",
 ]
 
 # Every ORM-mapped table the baseline must create (spec §3).
@@ -95,6 +97,8 @@ _EXPECTED_TABLES = {
     "ai_result_cache",
     "reader_page_annotations",
     "ai_feedback",
+    "discover_swipes",
+    "discover_served",
 }
 
 # Tables that must be gone (spec §3.11).
@@ -1013,3 +1017,79 @@ def test_0029_deletes_browse_rows_cached_under_rating_and_popular_and_keeps_the_
             text("SELECT source_id, sort FROM source_browse_cache ORDER BY 1, 2")
         ).all()
     assert rows == [("mangadex", ""), ("mangadex", "latest"), ("toonily", "new")]
+
+
+# --- 0030_discover_swipes ---------------------------------------
+
+
+def _downgrade_to(engine, revision: str) -> None:
+    from alembic import command
+    from alembic.config import Config
+
+    backend_root = Path(dbs.__file__).resolve().parents[1]
+    cfg = Config(str(backend_root / "alembic.ini"))
+    cfg.set_main_option("script_location", str(backend_root / "alembic"))
+    cfg.attributes["db_url"] = engine.url.render_as_string(hide_password=False)
+    command.downgrade(cfg, revision)
+
+
+def _seed_profile(engine) -> None:
+    with engine.begin() as conn:
+        conn.execute(text(
+            "INSERT INTO users(id,username,password_hash,is_admin,is_active,created_at,updated_at)"
+            " VALUES (1,'a','x',1,1,'2026-01-01','2026-01-01')"
+        ))
+        conn.execute(text(
+            "INSERT INTO reading_profiles(id,user_id,name,avatar_key,mood,sort_order,"
+            "mature_content_enabled,created_at) VALUES (1,1,'p','d','d',0,0,'2026-01-01')"
+        ))
+
+
+def test_0030_creates_the_deck_tables_scoped_like_ai_feedback_and_downgrades_cleanly(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'deck30.db'}")
+    _upgrade_to(engine, "0029_drop_stale_rating_popular_rows")
+    assert not {"discover_swipes", "discover_served"} & set(inspect(engine).get_table_names())
+
+    _upgrade_to(engine, "head")
+    names = inspect(engine)
+    assert {"discover_swipes", "discover_served"} <= set(names.get_table_names())
+    for table in ("discover_swipes", "discover_served"):
+        fk = next(f for f in names.get_foreign_keys(table) if f["referred_table"] == "reading_profiles")
+        assert fk["constrained_columns"] == ["user_id", "profile_id"]
+        assert fk["options"].get("ondelete") == "CASCADE"
+        assert any(
+            u["column_names"] == ["user_id", "profile_id", "anilist_id"]
+            for u in names.get_unique_constraints(table)
+        )
+
+    _seed_profile(engine)
+    with engine.begin() as conn:
+        conn.execute(text("PRAGMA foreign_keys=ON"))
+        conn.execute(text(
+            "INSERT INTO discover_swipes(user_id,profile_id,anilist_id,action,genres,tags,created_at)"
+            " VALUES (1,1,5,'start_reading','[\"Action\"]','[]','2026-11-29')"
+        ))
+        conn.execute(text("INSERT INTO discover_served(user_id,profile_id,anilist_id) VALUES (1,1,5)"))
+    # One verdict and one served row per profile and title.
+    from sqlalchemy.exc import IntegrityError
+
+    for sql in (
+        "INSERT INTO discover_swipes(user_id,profile_id,anilist_id,action,genres,tags,created_at)"
+        " VALUES (1,1,5,'not_interested','[]','[]','2026-11-29')",
+        "INSERT INTO discover_served(user_id,profile_id,anilist_id) VALUES (1,1,5)",
+    ):
+        with pytest.raises(IntegrityError):
+            with engine.begin() as conn:
+                conn.execute(text(sql))
+    # The profile owns them: deleting it takes them along.
+    with engine.begin() as conn:
+        conn.execute(text("PRAGMA foreign_keys=ON"))
+        conn.execute(text("DELETE FROM reading_profiles WHERE id = 1"))
+        assert conn.execute(text("SELECT COUNT(*) FROM discover_swipes")).scalar_one() == 0
+        assert conn.execute(text("SELECT COUNT(*) FROM discover_served")).scalar_one() == 0
+
+    _downgrade_to(engine, "0029_drop_stale_rating_popular_rows")
+    assert not {"discover_swipes", "discover_served"} & set(inspect(engine).get_table_names())
+    assert "ai_feedback" in inspect(engine).get_table_names()
+    _upgrade_to(engine, "head")
+    assert {"discover_swipes", "discover_served"} <= set(inspect(engine).get_table_names())
