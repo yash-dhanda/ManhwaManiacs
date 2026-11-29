@@ -74,6 +74,7 @@ const Map<String, List<String>> _providersByService = {
   // is as stale as any other cached list when the switch flips. Availability
   // is not listed: it reports a key and a counter, neither gated.
   'suggestion_service': ['suggestionsProvider'],
+  'discover_feed': ['deckControllerProvider'],
   'update_service': ['updatesProvider'],
 };
 
