@@ -213,13 +213,18 @@ class _GlassReaderChromeState extends ConsumerState<GlassReaderChrome> with Tick
           child: _live(visible, _materialised(_Rail(host: host, state: s, height: railH, railTop: railTop))),
         ),
       // The match capsule takes the bottom line while the hit lens shows.
-      if (!_pillGone && !host.matchesShown && !host.guidedOn)
+      // With the chrome hidden the capsule dematerialises with the rest of it and nothing is left floating over the page: the
+      // "4 / 32" pill it used to minimise into sat on the art for the whole read. The capsule never minimises (constant 0).
+      if (!host.matchesShown && !host.guidedOn)
         Positioned(
           left: widget.column.left,
           width: widget.column.width,
           bottom: g.bottom,
           height: 56,
-          child: Center(child: _BottomCapsule(host: host, state: s, pill: _pill, visible: visible, lb: bottomLb, tint: t, maxWidth: math.min(520, widget.column.width - 32))),
+          child: _live(
+            visible,
+            _materialised(Center(child: _BottomCapsule(host: host, state: s, pill: const AlwaysStoppedAnimation<double>(0), visible: visible, lb: bottomLb, tint: t, maxWidth: math.min(520, widget.column.width - 32)))),
+          ),
         ),
       if (host.goToOpen)
         Positioned.fill(child: _GoToLayer(host: host, state: s, g: g, tint: t)),
