@@ -73,3 +73,6 @@ class GlassMyOrb extends ConsumerWidget {
         child: orb,);
   }
 }
+
+/// The dock's tab labels stop growing at 1.25x: four labels and the search segment fit a 375 px dock with air between them.
+const double kDockLabelMaxScale = 1.25;

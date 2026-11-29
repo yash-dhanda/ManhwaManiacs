@@ -59,8 +59,13 @@ class GlassPosterMeta {
 /// cover proxy for a right-sized image with the session credentials, like every cover in the app (the
 /// data layer's helpers, not a Cinematic widget).
 class GlassCoverImage extends ConsumerStatefulWidget {
-  const GlassCoverImage({super.key, required this.url, this.width, this.withCredentials = true});
+  const GlassCoverImage({super.key, required this.url, this.width, this.withCredentials = true, this.fallback, this.fallbackWhileLoading = false});
   final String url;
+
+  /// Shown instead of the grey slab and the broken-image glyph when the image fails (and, with [fallbackWhileLoading], while it
+  /// loads): a letter tile, so a list of icons that do not load still reads as intended.
+  final WidgetBuilder? fallback;
+  final bool fallbackWhileLoading;
 
   /// The declared slot width, so the disk cache keys on one URL per device.
   final double? width;
@@ -105,9 +110,10 @@ class _GlassCoverImageState extends ConsumerState<GlassCoverImage> {
       fit: BoxFit.cover,
       fadeInDuration: Duration.zero,
       imageBuilder: (context, image) => _Arrival(child: Image(image: image, fit: BoxFit.cover)),
-      placeholder: (_, __) => ColoredBox(color: gt.colorSurface2),
-      errorWidget: (_, __, error) {
+      placeholder: (context, __) => widget.fallbackWhileLoading && widget.fallback != null ? widget.fallback!(context) : ColoredBox(color: gt.colorSurface2),
+      errorWidget: (context, __, error) {
         _failed(url, error);
+        if (widget.fallback != null) return widget.fallback!(context);
         return ColoredBox(color: gt.colorSurface2, child: const Center(child: GlyphIcon(GlassGlyph.imageBroken, size: 24, color: GlassColors.g600)));
       },
     );

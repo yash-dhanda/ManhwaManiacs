@@ -261,9 +261,9 @@ class _GlassSourcesScreenState extends ConsumerState<GlassSourcesScreen> with Ti
               GlassLabel('All sources', role: gt.typeHeadline),
               const SizedBox(height: 8),
               if (wide)
-                Wrap(spacing: 12, runSpacing: 8, children: [for (final s in allShown) SizedBox(width: 380, child: _row(s, pinsState, pinsOk, offline))])
+                Wrap(spacing: 12, children: [for (final s in allShown) SizedBox(width: 380, child: _row(s, pinsState, pinsOk, offline))])
               else
-                for (final s in allShown) Padding(padding: const EdgeInsets.only(bottom: 8), child: _row(s, pinsState, pinsOk, offline)),
+                for (final s in allShown) _row(s, pinsState, pinsOk, offline),
             ],
           ],
         ],
@@ -279,7 +279,7 @@ class _GlassSourcesScreenState extends ConsumerState<GlassSourcesScreen> with Ti
         refreshSliver: GlassPullToRefresh(controller: _refresh, onRefresh: _onRefresh),
         slivers: [
           // GlassScaffold insets the slivers by the screen margin.
-          SliverPadding(padding: const EdgeInsets.fromLTRB(0, 8, 0, 140), sliver: SliverToBoxAdapter(child: body)),
+          SliverPadding(padding: const EdgeInsets.fromLTRB(0, 8, 0, 8), sliver: SliverToBoxAdapter(child: body)),
         ],
       ),
     );

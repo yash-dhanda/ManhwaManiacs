@@ -275,7 +275,7 @@ export const glass = {
 
 export const glassSnap = glass.snap;
 
-export const dim = { legibility: { min: 0.22, slope: 0.42, max: 0.64, minHc: 0.4, maxHc: 0.72 }, grad: { slope: 40 }, edgePlateau: 0.72, edgeFade: 24 } as const;
+export const dim = { legibility: { min: 0.22, slope: 0.42, max: 0.64, minHc: 0.4, maxHc: 0.72 }, grad: { slope: 40 }, edgePlateau: 0.64, edgeFade: 48 } as const;
 
 export const caustic = { alpha: 0.14, alphaPressed: 0.22, blur: 18, offset: 8 } as const;
 
@@ -410,10 +410,10 @@ export const threshold = {
 
 /** Type roles: [size, line] px per breakpoint (null: the role does not exist there), tracking in em, capAt in px. */
 export const type = {
-  display: { font: "sans", phone: [44, 48], tablet: [52, 56], desktop: [64, 68], wide: [72, 76], wght: 720, rond: 100, tracking: -0.025, capAt: 56 },
-  largeTitle: { font: "sans", phone: [34, 40], tablet: [36, 42], desktop: [40, 46], wide: [44, 50], wght: 700, rond: 100, tracking: -0.02, capAt: 48 },
-  title1: { font: "sans", phone: [28, 34], tablet: [30, 36], desktop: [32, 38], wide: [34, 40], wght: 680, rond: 80, tracking: -0.015, capAt: 40 },
-  title2: { font: "sans", phone: [22, 28], tablet: [22, 28], desktop: [24, 30], wide: [26, 32], wght: 650, rond: 60, tracking: -0.01, capAt: 34 },
+  display: { font: "sans", phone: [44, 48], tablet: [52, 56], desktop: [64, 68], wide: [72, 76], wght: 600, rond: 100, tracking: -0.025, capAt: 56 },
+  largeTitle: { font: "sans", phone: [34, 40], tablet: [36, 42], desktop: [40, 46], wide: [44, 50], wght: 600, rond: 100, tracking: -0.02, capAt: 48 },
+  title1: { font: "sans", phone: [28, 34], tablet: [30, 36], desktop: [32, 38], wide: [34, 40], wght: 600, rond: 80, tracking: -0.015, capAt: 40 },
+  title2: { font: "sans", phone: [22, 28], tablet: [22, 28], desktop: [24, 30], wide: [26, 32], wght: 600, rond: 60, tracking: -0.01, capAt: 34 },
   title3: { font: "sans", phone: [20, 25], tablet: [20, 25], desktop: [20, 26], wide: [22, 28], wght: 620, rond: 40, tracking: -0.008, capAt: null },
   headline: { font: "sans", phone: [17, 22], tablet: [17, 22], desktop: [16, 22], wide: [16, 22], wght: 600, rond: 20, tracking: -0.005, capAt: null },
   body: { font: "sans", phone: [17, 24], tablet: [17, 24], desktop: [16, 24], wide: [16, 24], wght: 420, rond: 0, tracking: 0, capAt: null },
@@ -426,7 +426,7 @@ export const type = {
   sidebarItem: { font: "sans", phone: null, tablet: [15, 20], desktop: [14, 20], wide: [14, 20], wght: 520, rond: 20, tracking: 0, capAt: null },
   mono: { font: "mono", phone: [13, 18], tablet: [13, 18], desktop: [13, 18], wide: [13, 18], wght: 500, rond: null, tracking: 0, capAt: null },
   monoLarge: { font: "mono", phone: [22, 26], tablet: [22, 26], desktop: [22, 26], wide: [22, 26], wght: 600, rond: null, tracking: -0.01, capAt: null },
-  numeral: { font: "sans", phone: [40, 44], tablet: [44, 48], desktop: [48, 52], wide: [56, 60], wght: 720, rond: 100, tracking: -0.02, capAt: null },
+  numeral: { font: "sans", phone: [40, 44], tablet: [44, 48], desktop: [48, 52], wide: [56, 60], wght: 600, rond: 100, tracking: -0.02, capAt: null },
   wrappedNumeral: { font: "sans", phone: [88, 88], tablet: [88, 88], desktop: [88, 88], wide: [88, 88], wght: 720, rond: 100, tracking: -0.03, capAt: null },
 } as const;
 
