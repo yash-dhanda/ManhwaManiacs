@@ -44,7 +44,8 @@ import 'package:manhwamaniacs/skins/contract.g.dart';
 const kNeedsConnection = 'Needs a connection.';
 
 /// Requests for [chapters] (all `manga` kind unless [kind] says otherwise),
-/// in the one shape `enqueueChapters` takes.
+/// in the one shape `enqueueChapters` takes. A chapter still in early access is
+/// left out: there is nothing to download until it opens.
 List<ChapterQueueRequest> queueRequests(
   FeatureData d,
   Iterable<SourceChapterSummary> chapters, {
@@ -52,13 +53,14 @@ List<ChapterQueueRequest> queueRequests(
 }) =>
     [
       for (final c in chapters)
-        (
-          id: (sourceId: d.sourceId, seriesKey: d.seriesKey, chapterKey: c.id),
-          chapterNumber: c.number,
-          title: c.title,
-          seriesTitle: d.title,
-          kind: kind,
-        ),
+        if (!c.isLocked())
+          (
+            id: (sourceId: d.sourceId, seriesKey: d.seriesKey, chapterKey: c.id),
+            chapterNumber: c.number,
+            title: c.title,
+            seriesTitle: d.title,
+            kind: kind,
+          ),
     ];
 
 /// Toast with an optional Undo (8 s for an Undo, `durHoldToast` otherwise).
@@ -376,7 +378,13 @@ class _ChaptersPanelState extends ConsumerState<ChaptersPanel> {
     enterReader(context, target, entry: ReaderEntry.wipe);
   }
 
-  Future<void> _download(List<SourceChapterSummary> chapters) async {
+  Future<void> _download(List<SourceChapterSummary> all) async {
+    // A chapter still in early access has nothing to download yet; it is not queued (and not counted in the run).
+    final chapters = all.where((c) => !c.isLocked()).toList();
+    if (chapters.isEmpty) {
+      if (all.isNotEmpty) featureToast(context, 'Chapter${_num(all.first)} is not open yet.');
+      return;
+    }
     final ctl = ref.read(downloadQueueControllerProvider.notifier);
     final statuses =
         ref.read(seriesChapterDownloadStatusProvider(d.identity)).valueOrNull ?? const {};
@@ -605,7 +613,7 @@ class _ChaptersPanelState extends ConsumerState<ChaptersPanel> {
                     onMenu: () => unawaited(_rowMenu(c)),
                     onTap: () {
                       if (selecting) {
-                        if (st?.state == DownloadChapterState.complete) return;
+                        if (st?.state == DownloadChapterState.complete || c.isLocked()) return;
                         widget.selection.toggle(c.id);
                         _lastToggled = c.id;
                       } else {
@@ -619,11 +627,11 @@ class _ChaptersPanelState extends ConsumerState<ChaptersPanel> {
                         widget.selection.replaceWith({
                           ...widget.selection.selected,
                           for (final x in shown.sublist(lo, hi + 1))
-                            if (statuses[x.id]?.state != DownloadChapterState.complete) x.id,
+                            if (statuses[x.id]?.state != DownloadChapterState.complete && !x.isLocked()) x.id,
                         });
                         _lastToggled = c.id;
                       } else if (selecting) {
-                        if (st?.state != DownloadChapterState.complete) {
+                        if (st?.state != DownloadChapterState.complete && !c.isLocked()) {
                           widget.selection.toggle(c.id);
                           _lastToggled = c.id;
                         }

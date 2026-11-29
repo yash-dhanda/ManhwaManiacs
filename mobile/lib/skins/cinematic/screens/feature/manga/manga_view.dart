@@ -180,13 +180,15 @@ class _MangaFeatureViewState extends ConsumerState<MangaFeatureView>
         ref.watch(sourceSeriesProgressProvider((sourceId: d.sourceId, seriesId: d.seriesKey)));
     final selectable = [
       for (final c in d.readingOrder)
-        (
-          key: c.id,
-          number: c.number,
-          title: c.title,
-          isRead: progress[c.id]?.completed ?? false,
-          isDownloaded: statuses[c.id]?.state == DownloadChapterState.complete,
-        ),
+        // A chapter still in early access is not offered to "Next 10" / "All": there is nothing to download yet.
+        if (!c.isLocked())
+          (
+            key: c.id,
+            number: c.number,
+            title: c.title,
+            isRead: progress[c.id]?.completed ?? false,
+            isDownloaded: statuses[c.id]?.state == DownloadChapterState.complete,
+          ),
     ];
     final wide = MediaQuery.sizeOf(context).width >= 600;
     final circle = circleTabState(ref);

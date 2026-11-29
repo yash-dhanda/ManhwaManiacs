@@ -145,18 +145,25 @@ bool _isFurther(
 /// server's `_next_known_chapter` walks. A connector that lists newest-first
 /// would otherwise make "next" mean older. A key the list does not carry
 /// yields null rather than a guess.
+///
+/// A chapter still in early access is not "next": it would open on a countdown, so
+/// Continue steps over it (and, when nothing open follows, reads as caught up).
 SourceChapterSummary? nextChapterInReadingOrder(
   List<SourceChapterSummary> chapters,
-  String chapterKey,
-) {
+  String chapterKey, {
+  DateTime? now,
+}) {
   final ordered = sortSeriesChapters(
     chapters,
     numberOf: (chapter) => chapter.number,
     order: SeriesChapterSortOrder.oldest,
   );
   final index = ordered.indexWhere((chapter) => chapter.id == chapterKey);
-  if (index == -1 || index + 1 >= ordered.length) return null;
-  return ordered[index + 1];
+  if (index == -1) return null;
+  for (var j = index + 1; j < ordered.length; j++) {
+    if (!ordered[j].isLocked(now)) return ordered[j];
+  }
+  return null;
 }
 
 /// The reader location for [point], in whichever reader the source uses.
