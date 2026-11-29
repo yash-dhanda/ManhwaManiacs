@@ -50,7 +50,7 @@ const _ocr = [
 ];
 
 void main() {
-  testWidgets('24 px of downward scroll hides the chrome, scrolling up never restores it; the pill reads 1 / 6', (t) async {
+  testWidgets('24 px of downward scroll hides the chrome, scrolling up never restores it; no page pill is left over the page', (t) async {
     await pumpGlassReader(t);
     await settleReader(t, ms: 1000);
     expect(chromeOn(t), isTrue);
@@ -58,7 +58,10 @@ void main() {
     await pull(t, -40);
     await settleReader(t, ms: 400);
     expect(chromeOn(t), isFalse);
-    expect(find.text('1 / 6').evaluate().isNotEmpty || find.text('2 / 6').evaluate().isNotEmpty, isTrue, reason: 'the pill shows the page readout');
+    // The bottom capsule dematerialises with the chrome; its readout is neither painted nor tappable any more.
+    expect(find.textContaining(' / 6').hitTestable(), findsNothing, reason: 'no "n / 6" pill floats over the page');
+    final capsule = t.widgetList<Opacity>(find.ancestor(of: find.textContaining(' / 6'), matching: find.byType(Opacity)));
+    expect(capsule.any((o) => o.opacity == 0), isTrue, reason: 'the readout sits inside a fully transparent group');
     await pull(t, 70);
     await settleReader(t, ms: 400);
     expect(chromeOn(t), isFalse, reason: 'only a double tap opens the menu');

@@ -268,8 +268,9 @@ class ChapterRowsSliver extends ConsumerWidget {
           pageCount: c.pageCount > 0 ? c.pageCount : null,
           progress: p != null && !p.completed ? p.page : null,
           read: read,
-          enabled: !dimmed && !(sel.isActive && isSaved),
-          disabledHint: sel.isActive && isSaved ? 'Already on this device' : (dimmed ? 'Needs a connection' : null),
+          // Select mode skips a saved chapter and one still in early access (nothing to download yet).
+          enabled: !dimmed && !(sel.isActive && (isSaved || c.isLocked())),
+          disabledHint: sel.isActive && isSaved ? 'Already on this device' : (sel.isActive && c.isLocked() ? 'Not open yet' : (dimmed ? 'Needs a connection' : null)),
           selectMode: sel.isActive,
           selected: sel.isSelected(c.id),
           onTap: sel.isActive ? () => _toggle(c.id) : () => _open(context, ref, c),
