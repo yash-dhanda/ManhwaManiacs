@@ -139,6 +139,19 @@ class Changelog(BaseModel):
 # consume the exact same source of truth.
 _RELEASE_NOTES: list[ChangelogEntry] = [
     ChangelogEntry(
+        version="1.0.4",
+        build=62,
+        date="November 2026",
+        highlights=[
+            "Discover for me: a new screen that asks about what you like (a long, skippable list of questions), then deals an endless stack of cards drawn from the whole catalogue, not from what you have read. Swipe right to start reading, left for not interested, up for already read. Follow-up questions appear between cards, and Undo takes back the last swipe. The backend has to be updated for it to work",
+            "Chapter lists show a live \"Opens in\" timer on each early access chapter, and locked chapters are skipped by Download, Continue and the bulk selections",
+            "Glass look: the dark bands above and below the content are softer and no longer grow when a toast or the Continue strip shows. Search moved into the dock and the profile orb left the top bar, since the You tab already has it",
+            "Glass look: Sources rows are shorter and evenly spaced, with a letter tile where an icon is missing. Recommendation cards carry a small dot instead of a line of text, the AI note is a single line, and the Series page no longer ends its banner in a hard edge or lists the same official link twice",
+            "Glass look: lighter headings and sentence case labels, and the reader menu and soft edges no longer rebuild while you read, which removes the stutter",
+            "Reader: the page counter pill that floated over the page while the menu was hidden is gone. The \"Continue\" strip above the dock is gone too",
+        ],
+    ),
+    ChangelogEntry(
         version="1.0.3",
         build=61,
         date="November 2026",
