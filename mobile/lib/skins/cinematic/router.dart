@@ -11,6 +11,7 @@ import 'package:manhwamaniacs/skins/back_parent.dart';
 import 'package:manhwamaniacs/skins/cinematic/app_frame.dart';
 import 'package:manhwamaniacs/skins/cinematic/router_gate.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens.dart';
+import 'package:manhwamaniacs/skins/cinematic/screens/discover_for_me/discover_for_me_screen.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/novel/novel_route.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/profiles/picker_logic.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/profiles/picker_screen.dart' show onboardingBuiltProvider;
@@ -20,6 +21,7 @@ import 'package:manhwamaniacs/skins/cinematic/shell.dart';
 import 'package:manhwamaniacs/skins/cinematic/shell/hub_shell_scope.dart';
 import 'package:manhwamaniacs/skins/cinematic/transitions.dart';
 import 'package:manhwamaniacs/skins/contract.g.dart';
+import 'package:manhwamaniacs/skins/discover_for_me_route.dart';
 import 'package:manhwamaniacs/skins/skins.dart';
 
 /// The one root navigator key of the Cinematic router.
@@ -89,6 +91,12 @@ List<RouteBase> _shellRoutes() => [
             _route(ScreenId.source, _Move.page),
             _route(ScreenId.dialogue, _Move.page),
             _route(ScreenId.picks, _Move.page),
+            // Beside the ScreenId map: the contract is shared with the web client, which has no such screen.
+            GoRoute(
+              path: kDiscoverForMePath,
+              name: kDiscoverForMeName,
+              pageBuilder: (context, state) => _page(_Move.page, context, state, const SkinBackFallback(glass: false, child: DiscoverForMeScreen())),
+            ),
           ]),
           // 3 Downloads
           _branch([_route(ScreenId.downloads, _Move.cut)]),

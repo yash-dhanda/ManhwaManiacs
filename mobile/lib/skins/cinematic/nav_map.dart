@@ -60,6 +60,8 @@ NavInfo navInfoFor(String location) {
       return root; // feature and the read alias
     case 'ocr':
       return shell(2, 'DISCOVER · DIALOGUE', folio: '09');
+    case 'discover':
+      return segs.length == 2 && segs[1] == 'for-me' ? shell(2, 'DISCOVER · FOR ME', folio: '12') : root;
     case 'downloads':
       return shell(3, 'DOWNLOADS', folio: '05');
     case 'more':
