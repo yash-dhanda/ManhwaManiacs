@@ -17,6 +17,7 @@ import 'package:manhwamaniacs/skins/cinematic/primitives/cine_masthead.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_pull_to_reprint.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_section_header.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/discover/discover_keys.dart';
+import 'package:manhwamaniacs/skins/cinematic/screens/discover_for_me/entry_block.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/picks/ask_block.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/picks/because_rails.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/picks/editors_suggest.dart';
@@ -136,6 +137,7 @@ class _PicksScreenState extends ConsumerState<PicksScreen> {
 
     final children = <Widget>[
       CineMasthead(kicker: 'No. 12 — PICKS', title: 'Picks', deck: deck, focusNode: _heading, id: 'picks'),
+      Padding(padding: EdgeInsets.only(bottom: c.space6), child: const CineDiscoverForMeEntry()),
       if (ago != null) Padding(padding: EdgeInsets.only(bottom: c.space4), child: Align(alignment: Alignment.centerLeft, child: CineBadge.pickedAgo(ago))),
       if (data?.unavailableReason != null) Padding(padding: EdgeInsets.only(bottom: c.space4), child: CineRoleText(data!.unavailableReason!, c.typeCaption, color: c.colorInk60)),
       if (notConfigured && avail != null)

@@ -22,6 +22,8 @@ String? backParentOf(String location, {required bool glass}) {
       return glass ? '/' : null;
     case 'ocr':
       return glass ? '/sources' : '/search';
+    case 'discover':
+      return '/library/recommendations'; // `/discover/for-me`, reached from Picks and from Discover
     case 'circle':
       return n == 1 ? '/more' : '/circle';
     case 'settings':
