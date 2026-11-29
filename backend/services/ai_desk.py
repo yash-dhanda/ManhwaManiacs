@@ -162,13 +162,19 @@ def run_in_background(key: str, job: Callable[[], None]) -> bool:
     return _start(key, job)[1]
 
 
-def run_and_wait(key: str, job: Callable[[], None], *, timeout_s: float) -> bool:
+def run_and_wait(
+    key: str, job: Callable[[], None], *, timeout_s: float, join: bool = True
+) -> bool:
     """``run_in_background`` that waits up to ``timeout_s`` for the job.
 
     True when the job finished inside the timeout; it keeps running when not.
-    A second caller for a running ``key`` waits on the same job.
+    A second caller for a running ``key`` waits on the same job, unless
+    ``join`` is False: a caller that only wants to know its own job's answer
+    (and has other work to do) does not queue behind someone else's.
     """
-    done, _ = _start(key, job)
+    done, started = _start(key, job)
+    if not started and not join:
+        return False
     return done.wait(timeout_s)
 
 

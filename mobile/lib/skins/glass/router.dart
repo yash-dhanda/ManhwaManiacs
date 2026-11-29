@@ -11,6 +11,7 @@ import 'package:manhwamaniacs/features/profiles/providers/profiles_providers.dar
 import 'package:manhwamaniacs/features/settings/providers/settings_provider.dart' show setupCompletedProvider;
 import 'package:manhwamaniacs/skins/back_parent.dart';
 import 'package:manhwamaniacs/skins/contract.g.dart';
+import 'package:manhwamaniacs/skins/discover_for_me_route.dart';
 import 'package:manhwamaniacs/skins/glass/dev/auth_fixtures.dart';
 import 'package:manhwamaniacs/skins/glass/dev/calibration_page.dart';
 import 'package:manhwamaniacs/skins/glass/dev/engine_probe_page.dart';
@@ -18,6 +19,7 @@ import 'package:manhwamaniacs/skins/glass/dev/glass_dev_index.dart';
 import 'package:manhwamaniacs/skins/glass/dev/glass_gallery.dart';
 import 'package:manhwamaniacs/skins/glass/dev/overlay_sections.dart';
 import 'package:manhwamaniacs/skins/glass/dev/shell_demo.dart';
+import 'package:manhwamaniacs/skins/glass/frame.dart' show GlassFrame, GlassFrameKind;
 import 'package:manhwamaniacs/skins/glass/prefs.dart' show glassMotionPrefsProvider;
 import 'package:manhwamaniacs/skins/glass/routes/depth_observer.dart';
 import 'package:manhwamaniacs/skins/glass/routes/glass_sheet_route.dart';
@@ -32,6 +34,7 @@ import 'package:manhwamaniacs/skins/glass/screens/auth/setup_screen.dart';
 import 'package:manhwamaniacs/skins/glass/screens/circle/circle_screen.dart';
 import 'package:manhwamaniacs/skins/glass/screens/circle/friend_sheet.dart';
 import 'package:manhwamaniacs/skins/glass/screens/dialogue/dialogue_screen.dart';
+import 'package:manhwamaniacs/skins/glass/screens/discover_for_me/discover_for_me_screen.dart';
 import 'package:manhwamaniacs/skins/glass/screens/home/home_screen.dart';
 import 'package:manhwamaniacs/skins/glass/screens/library/collection_screen.dart';
 import 'package:manhwamaniacs/skins/glass/screens/library/library_hub.dart';
@@ -47,6 +50,7 @@ import 'package:manhwamaniacs/skins/glass/screens/reader/reader_screen.dart';
 import 'package:manhwamaniacs/skins/glass/screens/recap/recap_sheet.dart';
 import 'package:manhwamaniacs/skins/glass/screens/series/detent_from_throw.dart';
 import 'package:manhwamaniacs/skins/glass/screens/series/feature_screen.dart';
+import 'package:manhwamaniacs/skins/glass/screens/series/series_sheet_header.dart';
 import 'package:manhwamaniacs/skins/glass/screens/settings/settings_screen.dart';
 import 'package:manhwamaniacs/skins/glass/screens/sources/catalogue_screen.dart';
 import 'package:manhwamaniacs/skins/glass/screens/sources/sources_screen.dart';
@@ -188,6 +192,9 @@ GoRoute _seriesRoute(ScreenId id, GlobalKey<NavigatorState> root, Widget Functio
             opening: opening,
             wideForm: GlassWideForm.detailWindow,
             originRect: extra.originRect,
+            // The phone sheet's one header carries the page's actions and, once the big title has scrolled away, the series' name.
+            trailing: GlassFrame.ofSize(size) == GlassFrameKind.phone ? const SeriesSheetActions() : null,
+            titleBuilder: GlassFrame.ofSize(size) == GlassFrameKind.phone ? (context, title) => SeriesSheetTitle(fallback: title) : null,
             builder: (_) => GlassRouteFrame(routeKey: _keyOf(state), child: child),
           );
         }
@@ -333,6 +340,12 @@ GoRouter buildGlassRouter(Ref ref) {
             _screen(ScreenId.tonight, (s) => const GlassHomeScreen()),
             _screen(ScreenId.updates, (s) => GlassUpdatesScreen(initialTab: s.uri.queryParameters['tab'])),
             _screen(ScreenId.picks, (s) => ForYouScreen(genre: s.uri.queryParameters['genre'])),
+            // Beside the ScreenId map: the contract is shared with the web client, which has no such screen.
+            GoRoute(
+              path: kDiscoverForMePath,
+              name: kDiscoverForMeName,
+              pageBuilder: (context, state) => glassPage(state, const GlassDiscoverForMeScreen()),
+            ),
           ]),
           branch(GlassTab.library, [
             // The Library hub (mobile/32): one page key for every section path, so a pager settle replaces the location and the

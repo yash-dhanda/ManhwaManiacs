@@ -14,18 +14,25 @@ void main() {
     expect(g.dock.bottom, 844 - 21 - 34);
   });
 
-  test('orb is 50, 21 from the right edge, 8 from the dock', () {
+  test('the dock spans the screen between its 21 px insets and carries search as its last segment', () {
+    expect(g.dock.right, 390 - 21);
+    expect(g.searchCell.right, g.dock.right);
+    expect(g.searchCell.width, 56);
+    expect(g.searchCell.height, g.dock.height);
+    expect(g.tabsWidth, g.dock.width - 56);
+  });
+
+  test('the minimised dock keeps a 50 px search circle 21 from the right edge on the dock line', () {
     expect(g.orb.size, const Size(50, 50));
     expect(g.orb.right, 390 - 21);
-    expect(g.orb.left - g.dock.right, 8);
     expect(g.orb.bottom, g.dock.bottom);
   });
 
-  test('accessory is 48 tall, 8 above the dock, spanning dock plus orb', () {
+  test('accessory is 48 tall, 8 above the dock, spanning the dock', () {
     expect(g.accessory.height, 48);
     expect(g.dock.top - g.accessory.bottom, 8);
     expect(g.accessory.left, 21);
-    expect(g.accessory.right, g.orb.right);
+    expect(g.accessory.right, g.dock.right);
   });
 
   test('minimised capsule is 50 tall on the same bottom line', () {
@@ -33,13 +40,13 @@ void main() {
     expect(g.minimised.bottom, g.dock.bottom);
   });
 
-  test('tabs are four equal cells in order', () {
+  test('tabs are four equal cells in order, then the search segment', () {
     final r = [for (final t in GlassTab.values) g.tabRect(t)];
     for (final c in r) {
-      expect(c.width, closeTo(g.dock.width / 4, 1e-9));
+      expect(c.width, closeTo(g.tabsWidth / 4, 1e-9));
     }
     expect(r[0].left, g.dock.left);
-    expect(r[3].right, closeTo(g.dock.right, 1e-9));
+    expect(r[3].right, closeTo(g.searchCell.left, 1e-9));
     expect(g.dropletRect(GlassTab.library).size, const Size(56, 52));
   });
 }

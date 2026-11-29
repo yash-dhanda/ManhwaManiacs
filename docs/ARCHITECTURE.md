@@ -108,6 +108,29 @@ normalized `connectors/models.py` shapes, never on a specific site. There is
 no server-side "local library" import path any more — everything a user reads
 comes from a live connector.
 
+## Discover for me
+
+An endless swipe deck (`/discover/*`, `backend/services/discover_*.py`). A
+25-question interview (every one skippable, ids stable, `GET`/`PUT
+/discover/interview`) says what the owner wants; swipes (`POST /discover/swipe`:
+`not_interested`, `start_reading`, `already_read`; `DELETE` undoes) teach the
+rest. Candidates are free: AniList "readers also liked" walked from the owner's
+seeds (recommendations of recommendations), paged AniList listings for loved
+genres and themes in the chosen formats and countries, trending, and
+deliberately off-profile "explore" lanes, all through `WorldCatalog` and its
+table cache with a per-request cap on cold AniList reads. `GET /discover/feed`
+returns WorldItems (plus `tags`) and an opaque cursor holding each lane's page
+and the seed frontier; what has been shown, swiped, refused, followed or read is
+remembered server-side, so nothing repeats and `next_cursor` is null only when
+the catalogue is exhausted. Interview answers live inside
+`reading_profiles.taste` (`interview`) and write through to the onboarding
+fields the other AI surfaces read; a verdict is an `ai_feedback` row
+(`already_read` is excluded everywhere `not_interested` is) plus a
+`discover_swipes` row holding the echoed genres and tags. The model is optional:
+when configured and the account's ask budget has room it adds a one-line `why`
+and nudges the order, never holding a page for long. The 18+ gate and the
+prohibited-tag rule always hold; the adult-comfort answer can only narrow them.
+
 ## Deploy
 
 ```

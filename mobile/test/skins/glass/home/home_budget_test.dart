@@ -34,11 +34,11 @@ void main() {
     expect(c.shapes, lessThanOrEqualTo(7));
   });
 
-  homeTest('§15.7 phone scrolled with the accessory, a sheet and a toast: at most 4 layers and 8 shapes', (t) async {
+  homeTest('§15.7 phone scrolled with a sheet and a toast: at most 4 layers and 8 shapes', (t) async {
     final rig = await pumpHome(t, homeRepoOf('ready'));
     await t.fling(find.byType(Scrollable).first, const Offset(0, -900), 2500);
     await settle(t, 1200);
-    // The spotlight controls are content twins now; the accessory joins the dock group.
+    // The spotlight controls are content twins now; Home publishes no Continue strip, so nothing joins the dock group.
     final scrolled = counts(rig);
     // ignore: avoid_print
     print('BUDGET home phone scrolled: ${scrolled.layers} layers / ${scrolled.shapes} shapes');
@@ -53,7 +53,7 @@ void main() {
     print('BUDGET home phone sheet+toast: ${c.layers} layers / ${c.shapes} shapes');
     expect(c.layers, lessThanOrEqualTo(4));
     expect(c.shapes, lessThanOrEqualTo(8));
-    expect(rig.container.read(glassAccessoryProvider).hasContent, isTrue);
+    expect(rig.container.read(glassAccessoryProvider).hasContent, isFalse);
   });
 
   homeTest('§15.7 desktop frame at rest: the sidebar, the toolbar group and the spotlight controls', (t) async {

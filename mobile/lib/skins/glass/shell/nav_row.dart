@@ -4,10 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:manhwamaniacs/features/content_mode/content_mode_controller.dart';
 import 'package:manhwamaniacs/features/novels/providers/novels_gate_provider.dart';
-import 'package:manhwamaniacs/skins/contract.g.dart';
 import 'package:manhwamaniacs/skins/glass/frame.dart';
 import 'package:manhwamaniacs/skins/glass/motion.dart';
 import 'package:manhwamaniacs/skins/glass/motion_names.g.dart';
@@ -20,7 +18,6 @@ import 'package:manhwamaniacs/skins/glass/shell/bar_icon.dart';
 import 'package:manhwamaniacs/skins/glass/shell/glass_back_button.dart';
 import 'package:manhwamaniacs/skins/glass/shell/glass_scaffold.dart';
 import 'package:manhwamaniacs/skins/glass/shell/large_title.dart';
-import 'package:manhwamaniacs/skins/glass/shell/profile_menu.dart';
 import 'package:manhwamaniacs/skins/glass/shell/shell_common.dart';
 import 'package:manhwamaniacs/skins/glass/skin_glass.dart';
 
@@ -125,18 +122,9 @@ class _GlassNavRowState extends ConsumerState<GlassNavRow> {
                 showDepth: widget.showDepth,
                 currentKey: widget.currentKey,),),);
         aligns.add(Alignment.centerLeft);
+      // The profile orb is not a second copy of the dock's You tab: tapping it only went there, and its long-press switcher is the
+      // You tab's own menu.
       case GlassLeading.profile:
-        shapes.add(
-          SkinGlassShape(
-            size: Size(side, side),
-            shape: const GlassShape.circle(),
-            child: Center(
-                child: _ProfileLeading(
-                    onLongPressRect: (r) =>
-                        showProfileSwitcher(context, ref, r),),),
-          ),
-        );
-        aligns.add(Alignment.centerLeft);
       case GlassLeading.none:
         break;
     }
@@ -150,7 +138,7 @@ class _GlassNavRowState extends ConsumerState<GlassNavRow> {
         ? measureText(context, ref.watch(contentModeControllerProvider).label, roleStyle(context, gt.typeSubhead, onGlass: true, wght: 620, maxScale: 1.3)).width + 42
         : 0.0;
     final trailingW = actionsW + (showSwitch ? switchW + (n == 0 ? 0 : 8) : 0);
-    final leadingW = widget.leading == GlassLeading.none ? 0.0 : side;
+    final leadingW = widget.leading == GlassLeading.back ? side : 0.0;
 
     // Centre: a status capsule while offline, else the title capsule once the large title is under the row. It fits between the
     // leading and trailing runs (centred on the row), or is left out when they leave it under 56 px.
@@ -212,26 +200,6 @@ class _GlassNavRowState extends ConsumerState<GlassNavRow> {
     return SkinGlassGroup(
         shapes: shapes, aligns: aligns, debugLabel: 'GlassNavRow',);
   }
-}
-
-class _ProfileLeading extends ConsumerWidget {
-  const _ProfileLeading({required this.onLongPressRect});
-  final void Function(Rect) onLongPressRect;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => Semantics(
-        button: true,
-        label: 'Profile and settings',
-        excludeSemantics: true,
-        onTap: () => context.go(Routes.indexHub()),
-        onLongPress: () => onLongPressRect(globalRectOf(context)),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => context.go(Routes.indexHub()),
-          onLongPress: () => onLongPressRect(globalRectOf(context)),
-          child: SizedBox.square(dimension: math.max(44.0, GlassFrame.hitMin(context)), child: const Center(child: GlassMyOrb())),
-        ),
-      );
 }
 
 /// The title capsule: scale 0.9 to 1 on `springSnappy` when it materialises (the Title capsule move).

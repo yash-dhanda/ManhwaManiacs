@@ -48,12 +48,13 @@ void main() {
     }
   });
 
-  testWidgets('the dock over a list of white covers: the bar sits under the 0.72 plateau and its dim stays in 0.22 to 0.64', (t) async {
-    expect(GlassColors.coverDisc, const Color(0xB8000000)); // the 0.72 black the edgeSoft plateau also uses (scroll_edge_test asserts the plateau itself)
+  testWidgets('the dock over a list of white covers: the bar sits under the 0.64 plateau and its dim stays in 0.22 to 0.64', (t) async {
+    expect(GlassColors.coverDisc, const Color(0xB8000000)); // the cover disc's own 0.72 black (the edgeSoft plateau is 0.64 since 2026-11-29; scroll_edge_test asserts it)
     for (var lb = 0.0; lb <= 1.0; lb += 0.05) {
       expect(dimFor(lb), inInclusiveRange(0.22, 0.64));
     }
-    expect(glassTokens.dimEdgePlateau, 0.72);
+    expect(glassTokens.dimEdgePlateau, 0.64);
+    expect(glassTokens.dimEdgeFade, 48);
   });
 
   testWidgets('the tinted action keeps its label at onTint #FFFFFF over a white page', (t) async {

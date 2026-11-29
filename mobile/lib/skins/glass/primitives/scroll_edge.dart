@@ -7,7 +7,7 @@ import 'package:manhwamaniacs/skins/glass/primitives/scrim.dart';
 enum GlassEdge { top, bottom }
 
 /// True while any vertical scroll view moves faster than [kGlassFastScrollPx] per update (a fling). The soft edges drop their
-/// backdrop blur then: their content changes every frame, the blur under a 72 % plateau is invisible at that speed, and two
+/// backdrop blur then: their content changes every frame, the blur under the plateau is invisible at that speed, and two
 /// full-width blur passes per frame are the cost of every scroll.
 final ValueNotifier<bool> glassFastScroll = ValueNotifier(false);
 const double kGlassFastScrollPx = 8;
@@ -32,19 +32,33 @@ class GlassFastScrollListener extends StatelessWidget {
   Widget build(BuildContext context) => NotificationListener<ScrollNotification>(onNotification: _on, child: child);
 }
 
-/// The soft scroll edge (glass 7.32, `edgeSoft`, owner revision 2026-10-02): a tint, never a blur band, only as tall as the
-/// status bar (or home indicator) plus its bar group, then a short 16 px fade, so content reads right up to the bars. `Color(0xB8000000)`
-/// (0.72) from the screen edge to the far edge of the bar group ([plateau]: top safe-top + 52, or safe-top + 104 while a toast shows;
-/// wider frames safe-top + 60; bottom safe-bottom + 85, + 56 while the accessory shows), which keeps bar labels at >= 4.5:1 over
-/// white, then [fade] px to clear. [opacity] follows how much content is under it. Under Solid glass and Reduce Transparency it
-/// becomes the hard edge (`edgeHard`).
+/// The soft scroll edge (glass 7.32, `edgeSoft`, owner revision 2026-11-29 over 2026-10-02): a tint, never a blur band. It holds
+/// `dimEdgePlateau` (0.64) from the screen edge to just past the centre of its bar row ([plateau]: top safe-top + 32, wider frames
+/// safe-top + 40; bottom safe-bottom + 64, wider frames 16), then eases out
+/// to clear over [fade] px (a smoothstep, so there is no visible step where the hold ends). It never grows with a toast or the
+/// accessory: those are glass surfaces of their own, each with its own `dimLegibility` floor. [opacity] follows how much content is
+/// under it. Under Solid glass and Reduce Transparency it becomes the hard edge (`edgeHard`), as tall as the bar group.
 class GlassScrollEdge extends ConsumerWidget {
   const GlassScrollEdge({super.key, required this.edge, required this.plateau, this.opacity = 1});
   final GlassEdge edge;
   final double plateau;
   final double opacity;
 
-  static const double fade = 16;
+  /// The soft fade after the hold (token `dim.edgeFade`).
+  static const double fade = 48;
+
+  /// What the hard edge adds past [plateau]: the rest of the bar group under the glyph row.
+  static const double hardExtra = 20;
+
+  /// The number of eased stops of the fade.
+  static const int _steps = 8;
+
+  /// The black alpha of the soft edge [y] px from its screen edge (pure, so the footprint is a unit test).
+  static double alphaAt(double y, {required double plateau, double peak = 0.64}) {
+    if (y <= plateau) return peak;
+    final t = ((y - plateau) / fade).clamp(0.0, 1.0);
+    return peak * (1 - t * t * (3 - 2 * t));
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -53,7 +67,7 @@ class GlassScrollEdge extends ConsumerWidget {
     final top = edge == GlassEdge.top;
     if (solidGlass) {
       return SizedBox(
-        height: plateau + fade,
+        height: plateau + hardExtra,
         child: Opacity(
           opacity: opacity,
           child: DecoratedBox(
@@ -65,10 +79,11 @@ class GlassScrollEdge extends ConsumerWidget {
       );
     }
     final total = plateau + fade;
-    final stopA = plateau / total;
+    final peak = gt.dimEdgePlateau;
     final begin = top ? Alignment.topCenter : Alignment.bottomCenter;
     final end = top ? Alignment.bottomCenter : Alignment.topCenter;
-    const c = Color(0xB8000000);
+    final stops = <double>[0, for (var i = 0; i <= _steps; i++) (plateau + fade * i / _steps) / total];
+    final colors = <Color>[for (final s in stops) Color.fromRGBO(0, 0, 0, alphaAt(s * total, plateau: plateau, peak: peak))];
     return SizedBox(
       height: total,
       child: Opacity(
@@ -77,7 +92,7 @@ class GlassScrollEdge extends ConsumerWidget {
           label: 'edgeSoft',
           child: DecoratedBox(
             key: const ValueKey('glass-edge-soft'),
-            decoration: BoxDecoration(gradient: LinearGradient(begin: begin, end: end, colors: const [c, c, Color(0x00000000)], stops: [0, stopA, 1])),
+            decoration: BoxDecoration(gradient: LinearGradient(begin: begin, end: end, colors: colors, stops: stops)),
             child: const SizedBox.expand(),
           ),
         ),

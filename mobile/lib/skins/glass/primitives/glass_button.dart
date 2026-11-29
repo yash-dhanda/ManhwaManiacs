@@ -72,6 +72,7 @@ class GlassButton extends ConsumerStatefulWidget {
     this.focusNode,
     this.mono = false,
     this.hang = false,
+    this.minHeight,
   });
 
   final String label;
@@ -107,6 +108,9 @@ class GlassButton extends ConsumerStatefulWidget {
   /// A plain button under left-aligned text ("More", "Try again"): its 8 px capsule padding hangs outside so the label sits on the
   /// text's left edge.
   final bool hang;
+
+  /// A minimum height that replaces the size's own (a row of controls that share one height); the label still grows it.
+  final double? minHeight;
 
   @override
   ConsumerState<GlassButton> createState() => _GlassButtonState();
@@ -165,7 +169,8 @@ class _GlassButtonState extends ConsumerState<GlassButton> with GlassLitState {
     final iconW = hasIcon ? (v == GlassButtonVariant.destructive || showError ? 28.0 : 20.0) + 8 : 0.0;
     final baseIconW = (widget.icon != null || v == GlassButtonVariant.destructive) ? (v == GlassButtonVariant.destructive ? 28.0 : 20.0) + 8 : 0.0;
     final contentW = math.max(shown.width + iconW, base.width + baseIconW);
-    final height = math.max(m.minHeight, shown.height + 20);
+    final minH = widget.minHeight ?? m.minHeight;
+    final height = math.max(minH, shown.height + 20);
     final isPlain = v == GlassButtonVariant.plain;
     final padH = isPlain ? 8.0 : m.padH;
     final hit = GlassFrame.hitMin(context);
@@ -188,7 +193,7 @@ class _GlassButtonState extends ConsumerState<GlassButton> with GlassLitState {
         } else {
           lines = 3;
           final wrapped = measureText(context, labelFor, style(labelFor), maxWidth: room, maxLines: lines);
-          h = math.max(m.minHeight, wrapped.height + 20);
+          h = math.max(minH, wrapped.height + 20);
         }
       }
       final size = Size(width, isPlain ? math.max(h, hit) : h);

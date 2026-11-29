@@ -1,0 +1,23 @@
+{
+  "request": {
+    "anilist_id": 105398,
+    "action": "start_reading",
+    "genres": [
+      "Action",
+      "Adventure",
+      "Fantasy"
+    ],
+    "tags": [
+      "Dungeon",
+      "Male Protagonist"
+    ]
+  },
+  "response": {
+    "ok": true,
+    "swiped": 42
+  },
+  "undo_response": {
+    "ok": true,
+    "swiped": 41
+  }
+}

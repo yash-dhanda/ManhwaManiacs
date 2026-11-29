@@ -83,8 +83,8 @@ class GlassChip extends ConsumerWidget {
   }) {
     final hit = GlassFrame.hitMin(context);
     if (kind == GlassChipKind.tag) {
-      final st = roleStyle(context, gt.typeCaption1, legible: legible, maxScale: 1.5).copyWith(letterSpacing: 0.08 * 12);
-      return measureText(context, label.toUpperCase(), st).width + 16;
+      final st = roleStyle(context, gt.typeCaption1, legible: legible, maxScale: 1.5);
+      return measureText(context, label, st).width + 16;
     }
     final st = roleStyle(context, gt.typeSubhead, legible: legible, wght: selected ? 600 : 460, maxScale: 1.5);
     var w = 24 + measureText(context, label, st).width + (hasLeading ? 22 : 0);
@@ -116,7 +116,7 @@ class GlassChip extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(color: gt.colorFill4, borderRadius: BorderRadius.circular(12)),
         // widthFactor 1: a tag hugs its label; `Container.alignment` filled the whole line of a Wrap.
-        child: Center(widthFactor: 1, child: GlassLabel(label, role: gt.typeCaption1, extraTrackingEm: 0.08, upper: true, color: gt.colorLabel2)),
+        child: Center(widthFactor: 1, child: GlassLabel(label, role: gt.typeCaption1, color: gt.colorLabel2)),
       );
       if (onLink == null) return Semantics(label: label, child: ExcludeSemantics(child: tag));
       return GlassPressable(
@@ -128,7 +128,7 @@ class GlassChip extends ConsumerWidget {
           height: 24,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(color: info.states.hovered ? gt.colorFill3 : gt.colorFill4, borderRadius: BorderRadius.circular(12)),
-          child: Center(widthFactor: 1, child: GlassLabel(label, role: gt.typeCaption1, extraTrackingEm: 0.08, upper: true, color: gt.colorLabel2)),
+          child: Center(widthFactor: 1, child: GlassLabel(label, role: gt.typeCaption1, color: gt.colorLabel2)),
         ),
       );
     }

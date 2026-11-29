@@ -144,7 +144,6 @@ class _GlassSwitchState extends ConsumerState<GlassSwitch> with SingleTickerProv
       shakeAmplitude: 4,
       builder: (context, info) {
         final pressed = info.states.pressed || _dragging;
-        final hovered = info.states.hovered && !disabled;
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           onHorizontalDragStart: _dragStart,
@@ -201,10 +200,7 @@ class _GlassSwitchState extends ConsumerState<GlassSwitch> with SingleTickerProv
                                     decoration: BoxDecoration(
                                       color: const Color(0xFFFFFFFF),
                                       borderRadius: BorderRadius.circular(13.5),
-                                      boxShadow: [
-                                        const BoxShadow(color: Color(0x66000000), offset: Offset(0, 2), blurRadius: 8),
-                                        if (hovered) BoxShadow(color: gt.colorIris400.withValues(alpha: 0.5), blurRadius: 10),
-                                      ],
+                                      boxShadow: const [BoxShadow(color: Color(0x66000000), offset: Offset(0, 2), blurRadius: 8)],
                                     ),
                                     child: widget.loading ? const GlassSpinner(size: 12, color: Color(0xFF5B4AD1)) : null,
                                   ),

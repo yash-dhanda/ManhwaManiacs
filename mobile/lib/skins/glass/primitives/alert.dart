@@ -284,7 +284,7 @@ class _GlassAlertState<T> extends ConsumerState<GlassAlert<T>> with TickerProvid
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (widget.leading != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Align(alignment: Alignment.centerLeft, child: widget.leading)),
-          GlassText(widget.title, role: gt.typeTitle3, wght: 700, onGlass: true, maxScale: 1.5),
+          GlassText(widget.title, role: gt.typeTitle3, wght: 600, onGlass: true, maxScale: 1.5),
           if (widget.body != null) ...[const SizedBox(height: 8), GlassText(widget.body!, role: gt.typeCallout, onGlass: true, maxScale: 1.5)],
           for (final n in widget.notes) ...[const SizedBox(height: 8), GlassText(n, role: gt.typeFootnote, onGlass: true, maxScale: 1.5)],
           if (widget.note != null) ...[

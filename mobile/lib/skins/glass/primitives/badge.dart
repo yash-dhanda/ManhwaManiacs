@@ -6,12 +6,12 @@ import 'package:manhwamaniacs/skins/glass/primitives/progress.dart';
 
 /// glass 7.20 status tags.
 enum GlassStatus {
-  reading('READING', 'reading'),
-  completed('COMPLETED', 'completed'),
-  onHold('ON HOLD', 'on hold'),
-  planToRead('PLAN TO READ', 'plan to read'),
-  dropped('DROPPED', 'dropped'),
-  unread('UNREAD', 'unread');
+  reading('Reading', 'reading'),
+  completed('Completed', 'completed'),
+  onHold('On hold', 'on hold'),
+  planToRead('Plan to read', 'plan to read'),
+  dropped('Dropped', 'dropped'),
+  unread('Unread', 'unread');
 
   const GlassStatus(this.text, this.spoken);
   final String text;
@@ -37,7 +37,7 @@ class GlassBadge extends StatelessWidget {
 
   const GlassBadge.dot({Key? key}) : this._(_Kind.dot, key: key);
 
-  /// "N NEW", top-right on posters.
+  /// "N new", top-right on posters.
   const GlassBadge.newChapters(int count, {Key? key}) : this._(_Kind.newCh, key: key, count: count, max: 99);
 
   const GlassBadge.status(GlassStatus status, {Key? key, bool onCover = false}) : this._(_Kind.status, key: key, status: status, onCover: onCover);
@@ -109,7 +109,7 @@ class GlassBadge extends StatelessWidget {
               : error
                   ? const SizedBox(width: 8, height: 8)
                   // Tags on covers and icons stop growing at 1.2x: they decorate, the poster title carries the large text.
-                  : GlassLabel(_capped(count, max), role: gt.typeCaption1, wght: 700, color: const Color(0xFF000000), maxScale: 1.2),
+                  : GlassLabel(_capped(count, max), role: gt.typeCaption1, wght: 600, color: const Color(0xFF000000), maxScale: 1.2),
         );
         if (!loading && !error) body = GlassPop(trigger: count, child: body);
       case _Kind.dot:
@@ -120,10 +120,10 @@ class GlassBadge extends StatelessWidget {
           child: DecoratedBox(decoration: BoxDecoration(color: gt.colorIris400, shape: BoxShape.circle)),
         );
       case _Kind.newCh:
-        body = capsule(height: 18, fill: gt.colorIris400, child: GlassLabel('${_capped(count, 99)} NEW', role: gt.typeCaption1, wght: 700, color: const Color(0xFF000000), maxScale: 1.2));
+        body = capsule(height: 18, fill: gt.colorIris400, child: GlassLabel('${_capped(count, 99)} new', role: gt.typeCaption1, wght: 600, color: const Color(0xFF000000), maxScale: 1.2));
       case _Kind.status:
         final c = status!.color;
-        final label = GlassLabel(status!.text, role: gt.typeCaption1, wght: 600, extraTrackingEm: 0.06, color: c, maxScale: 1.2);
+        final label = GlassLabel(status!.text, role: gt.typeCaption1, wght: 600, color: c, maxScale: 1.2);
         body = onCover
             ? capsule(height: 22, fill: gt.colorCoverBacking, rim: c.withValues(alpha: 0.4), child: label)
             : capsule(height: 22, fill: Color.alphaBlend(c.withValues(alpha: 0.18), const Color(0xFF000000)), child: label);

@@ -46,7 +46,7 @@ class GlassGroupedList extends StatelessWidget {
               child: Semantics(
                 header: true,
                 headingLevel: 2,
-                child: GlassLabel(header!, role: gt.typeFootnote, wght: 600, upper: true, extraTrackingEm: 0.04, maxLines: 3, color: host ? gt.colorOnGlass.withValues(alpha: 0.72) : gt.colorLabel2, onGlass: host),
+                child: GlassLabel(header!, role: gt.typeFootnote, wght: 600, maxLines: 3, color: host ? gt.colorOnGlass.withValues(alpha: 0.72) : gt.colorLabel2, onGlass: host),
               ),
             ),
           // The rows' focus rings report here and paint outside the card's clip (glass 2.6, 14.4: never masked).

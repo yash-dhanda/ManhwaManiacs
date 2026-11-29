@@ -117,11 +117,11 @@ void main() {
         expect(pill.overlaps(r), isFalse, reason: 'the Manga pill $pill overlaps a bar icon $r');
       }
 
-      // The scroll edges: no blur band, each no taller than its bars + the 16 px fade.
+      // The scroll edges: no blur band, each no taller than its bar row's hold + the 48 px fade (and never longer with a toast or the accessory).
       expect(find.descendant(of: find.byType(GlassScrollEdge), matching: find.byType(BackdropFilter)), findsNothing);
       final edges = find.byType(GlassScrollEdge).evaluate().map((e) => (e.widget as GlassScrollEdge, t.getSize(find.byWidget(e.widget)).height));
       for (final (w, h) in edges) {
-        expect(h, lessThanOrEqualTo(w.edge == GlassEdge.top ? 20 + 52 + 16 : 85 + 56 + 16), reason: '${w.edge} edge $h px');
+        expect(h, lessThanOrEqualTo(w.edge == GlassEdge.top ? 20 + 32 + 48 : 64 + 48), reason: '${w.edge} edge $h px');
       }
 
       // Scroll the long "Because you read" rail into view: two lines at most, "See all" centred on its first line.
