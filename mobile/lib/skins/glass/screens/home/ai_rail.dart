@@ -182,6 +182,7 @@ class _AiPickCardState extends ConsumerState<AiPickCard> {
       anchor: from,
       title: _world.title,
       entries: [
+        if ((widget.item.why ?? _world.why) != null) GlassMenuEntry(label: (widget.item.why ?? _world.why)!, enabled: false),
         GlassMenuEntry(label: _infoOnly ? 'Not on your sources' : 'Details', enabled: !_infoOnly, onSelected: () => unawaited(_open())),
         if (widget.ai) ...[
           GlassMenuEntry(label: 'Not interested', onSelected: _notInterested),
@@ -219,7 +220,7 @@ class _AiPickCardState extends ConsumerState<AiPickCard> {
     final has = _first != null && !_infoOnly;
     final poster = GlassPoster(
       key: _box,
-      cover: HomeHero(sourceId: _first?.sourceId ?? '', seriesKey: _first?.seriesKey ?? w.title, child: HomeCoverImage(url: w.coverUrl)),
+      cover: HomeHero(sourceId: _first?.sourceId ?? '', seriesKey: _first?.seriesKey ?? w.title, child: HomeCoverImage(url: w.coverUrl, name: w.title)),
       title: w.title,
       lMax: widget.item.palette?.lMax ?? 0.5,
       allowAway: widget.ai,
@@ -247,19 +248,27 @@ class _AiPickCardState extends ConsumerState<AiPickCard> {
                 Positioned.fill(
                   child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: gt.colorMachineRim, width: 0.5)))),
                 ),
+              // A title not on any of your sources says so once, as a dot on its poster (the long-press menu names it), instead of
+              // a gray line under nearly every card.
+              if (_infoOnly)
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: Semantics(
+                    label: 'Not on your sources',
+                    child: DecoratedBox(
+                      decoration: const BoxDecoration(color: GlassColors.coverDisc, shape: BoxShape.circle),
+                      child: Padding(padding: const EdgeInsets.all(5), child: DecoratedBox(decoration: BoxDecoration(color: gt.colorLabel1, shape: BoxShape.circle), child: const SizedBox.square(dimension: 6))),
+                    ),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 8),
           GlassLabel(w.title, role: gt.typeFootnote, wght: 600, maxLines: 2),
-          if (_infoOnly) GlassLabel('Not on your sources', role: gt.typeCaption1, color: gt.colorLabel3),
-          if (why != null)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (widget.ai) const Padding(padding: EdgeInsets.only(top: 2, right: 4), child: MachineBadge(size: 12)),
-                Expanded(child: GlassLabel(why, role: gt.typeCaption1, italic: true, color: gt.colorLabel2, maxLines: 2)),
-              ],
-            ),
+          // One short line in the body type, ellipsised: the rail's own title already says why it is here, and the full reason is the
+          // first row of the card's long-press menu.
+          if (why != null) GlassLabel(why, role: gt.typeCaption1, color: gt.colorLabel2),
         ],
       ),
     );

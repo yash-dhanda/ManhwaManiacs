@@ -48,18 +48,43 @@ void main() {
     expect(_edgeOpacity(tester, GlassEdge.bottom), 0);
   });
 
-  testWidgets('the soft edge is a tint, no blur: a B8 plateau to the bars\' far edge, then 16 px to clear; a scrim', (tester) async {
+  testWidgets('the soft edge is a tint, no blur: it holds 0.64 over the bar row, then eases out over 48 px; a scrim', (tester) async {
     await tester.pumpWidget(primHost(_list()));
     await tester.pump(const Duration(milliseconds: 50));
-    expect(tester.getSize(find.byType(GlassScrollEdge).last).height, 101); // the bottom edge: bars 85 + a 16 px fade
+    expect(tester.getSize(find.byType(GlassScrollEdge).last).height, 85 + 48); // the bottom edge: the hold + the soft fade
     expect(find.descendant(of: find.byType(GlassScrollEdge), matching: find.byType(BackdropFilter)), findsNothing);
     final box = tester.widget<DecoratedBox>(find.byKey(const ValueKey('glass-edge-soft')).last);
     final g = (box.decoration as BoxDecoration).gradient! as LinearGradient;
-    expect(g.colors, const [Color(0xB8000000), Color(0xB8000000), Color(0x00000000)]);
-    expect(g.stops![1], closeTo(85 / 101, 1e-9));
+    expect(g.colors.first, const Color.fromRGBO(0, 0, 0, 0.64));
+    expect(g.colors.last, const Color.fromRGBO(0, 0, 0, 0));
+    expect(g.stops![1], closeTo(85 / 133, 1e-9)); // the hold ends here
+    final alphas = [for (final c in g.colors) c.a];
+    for (var i = 1; i < alphas.length; i++) {
+      expect(alphas[i], lessThanOrEqualTo(alphas[i - 1] + 1e-9), reason: 'the fade only falls');
+    }
     final registry = primContainer(tester).read(glassRegistryProvider);
     expect(registry.scrims, greaterThanOrEqualTo(1));
     expect(registry.layers, 0);
+  });
+
+  test('alphaAt: the plateau, then a smoothstep to clear', () {
+    expect(GlassScrollEdge.alphaAt(0, plateau: 100), 0.64);
+    expect(GlassScrollEdge.alphaAt(100, plateau: 100), 0.64);
+    expect(GlassScrollEdge.alphaAt(124, plateau: 100), closeTo(0.32, 1e-9)); // half way: half the peak
+    expect(GlassScrollEdge.alphaAt(148, plateau: 100), 0);
+    expect(GlassScrollEdge.alphaAt(300, plateau: 100), 0);
+  });
+
+  test('the label rows stay under >= 0.55 where their glyphs end, on the worst-case phone (safe 62 / 34)', () {
+    // Nav row glyphs end 11 px under the centre line (safe-top + 30 + 11); the dock's glyphs begin 73 px above the safe edge.
+    expect(GlassScrollEdge.alphaAt(62 + 30 + 11, plateau: 62 + 32), greaterThanOrEqualTo(0.55));
+    expect(GlassScrollEdge.alphaAt(34 + 73, plateau: 34 + 64), greaterThanOrEqualTo(0.55));
+  });
+
+  testWidgets('the edge height follows only its plateau: it does not know about toasts or the accessory', (tester) async {
+    await tester.pumpWidget(primHost(_list(topPlateau: 106)));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(tester.getSize(find.byType(GlassScrollEdge).last).height, 85 + 48);
   });
 
   testWidgets('under Solid glass the edge becomes the hard edge: edgeHard with a 0.5 px separator, no blur', (tester) async {
@@ -69,6 +94,7 @@ void main() {
     expect(find.byKey(const ValueKey('glass-edge-soft')), findsNothing);
     final d = tester.widget<DecoratedBox>(find.byKey(const ValueKey('glass-edge-hard')).first).decoration as BoxDecoration;
     expect(d.color, GlassColors.edgeHard);
+    expect(tester.getSize(find.byType(GlassScrollEdge).last).height, 85 + 20); // the bar group's own height, no soft fade
   });
 
   testWidgets('the hard edge is edgeHard with a separator line', (tester) async {

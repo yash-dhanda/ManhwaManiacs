@@ -198,6 +198,13 @@ class GlassMangaReaderState extends ConsumerState<GlassMangaReader> with TickerP
   bool _guided = false;
   final TintFollower _tintFollower = TintFollower();
   PageSample? _lbSample, _lbShown;
+
+  /// The tint and legibility sample reach the chrome at most this often: a rebuild of the whole reader at every page boundary of a scroll
+  /// was a hitch of its own, and the chrome's own tint and dim tweens (400 ms and more) hide a delay this short.
+  static const Duration _sampleEvery = Duration(milliseconds: 250);
+  final Stopwatch _sinceSample = Stopwatch()..start();
+  Timer? _sampleTimer;
+  Color? _pendingTint;
   late final GlassAmbientBridge _ambientBridge = GlassAmbientBridge(ref: ref, engine: engine, sourceId: sourceId, seriesKey: seriesKey);
 
   ReaderFrameBody get _body => widget.body;
@@ -348,6 +355,7 @@ class GlassMangaReaderState extends ConsumerState<GlassMangaReader> with TickerP
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _sampleTimer?.cancel();
     _listened?.routerDelegate.removeListener(_onRoute);
     _releaseClaims?.call();
     for (final s in _subs) {
@@ -474,9 +482,18 @@ class GlassMangaReaderState extends ConsumerState<GlassMangaReader> with TickerP
   @override
   PageSample? get lbSample => _lbSample ?? engine.value.currentPageSample;
 
+  // Read at every engine publish: the palette is rebuilt only when the series detail it comes from changes.
+  Object? _coverTintFrom;
+  Color? _coverTintCached;
+
   Color? get _coverTint {
-    final a = paletteOf(null, ref.read(sourceSeriesDetailProvider((sourceId: sourceId, seriesId: seriesKey))).valueOrNull?.series.ambient)?.a;
-    return a == null || a.isEmpty ? null : a.first;
+    final ambient = ref.read(sourceSeriesDetailProvider((sourceId: sourceId, seriesId: seriesKey))).valueOrNull?.series.ambient;
+    if (_coverTintFrom == null || !identical(_coverTintFrom, ambient)) {
+      _coverTintFrom = ambient ?? const Object();
+      final a = paletteOf(null, ambient)?.a;
+      _coverTintCached = a == null || a.isEmpty ? null : a.first;
+    }
+    return _coverTintCached;
   }
 
   @override
@@ -499,6 +516,26 @@ class GlassMangaReaderState extends ConsumerState<GlassMangaReader> with TickerP
   /// What the PopScope last saw of [cinemaHidden] (Back exits cinema before it leaves).
   bool? _cinemaHiddenShown;
 
+  /// Rebuilds the reader with the new tint and sample now, or once [_sampleEvery] has passed since the last time (the engine publishes
+  /// from inside its own build: never in that phase).
+  void _applySample() {
+    if (_sampleTimer != null) return;
+    void apply() {
+      _sampleTimer = null;
+      if (!mounted || _disposed) return;
+      _sinceSample.reset();
+      _lbShown = _lbSample;
+      setState(() => _tint = _pendingTint);
+    }
+
+    final wait = _sampleEvery - _sinceSample.elapsed;
+    if (wait <= Duration.zero && SchedulerBinding.instance.schedulerPhase != SchedulerPhase.persistentCallbacks) {
+      apply();
+      return;
+    }
+    _sampleTimer = Timer(wait <= Duration.zero ? Duration.zero : wait, apply);
+  }
+
   void _onEngine() {
     if (_disposed) return;
     final s = engine.value;
@@ -509,14 +546,11 @@ class GlassMangaReaderState extends ConsumerState<GlassMangaReader> with TickerP
     final fling = s.scrollVelocity.abs() > kTintFlingHold;
     if (!fling) _lbSample = sample;
     final next = _tintFollower.feed(sample?.tint, s.scrollVelocity);
+    // A change waiting for its turn applies the latest tint, not the one that started the wait.
+    if (_sampleTimer != null) _pendingTint = next;
     if ((next != _tint || (!fling && _lbSample != _lbShown)) && mounted) {
-      _lbShown = _lbSample;
-      void apply() {
-        if (mounted && !_disposed) setState(() => _tint = next);
-      }
-
-      // The engine publishes from inside its own build: never rebuild this reader in that phase.
-      SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks ? WidgetsBinding.instance.addPostFrameCallback((_) => apply()) : apply();
+      _pendingTint = next;
+      _applySample();
     }
     if (cinemaHidden != _cinemaHiddenShown && mounted) {
       _cinemaHiddenShown = cinemaHidden;

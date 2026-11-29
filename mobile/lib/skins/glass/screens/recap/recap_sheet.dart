@@ -416,7 +416,7 @@ class _RecapSheetState extends ConsumerState<RecapSheet> {
             Row(children: [
               const MachineBadge(streaming: true),
               const SizedBox(width: 6),
-              GlassText('PREVIOUSLY ON',
+              GlassText('Previously on',
                   role: gt.typeCaption1, color: gt.colorMachine, onGlass: wide,),
               const Spacer(),
               if (_phase == RecapPhaseG.ready && !_offline)

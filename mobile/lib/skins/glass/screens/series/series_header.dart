@@ -73,15 +73,22 @@ class SeriesBand extends ConsumerWidget {
         children: [
           if (cover.isNotEmpty)
             ExcludeSemantics(
-              // The 60 % fade folded into the blur's filter: one offscreen pass instead of a blur layer inside an opacity layer.
-              child: ImageFiltered(
-                imageFilter: ImageFilter.compose(outer: _fade60, inner: ImageFilter.blur(sigmaX: 36, sigmaY: 36, tileMode: TileMode.decal)),
-                child: Transform.scale(scale: 1.4, child: HomeCoverImage(url: cover)),
+              // The band dissolves into the page instead of ending in a black edge: the sheet and the page behind it are not black, so a
+              // gradient painted to #000 left a hard line across the cover and the title. The mask eases the blur out to nothing.
+              child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (r) => LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: _bandMask, stops: _bandMaskStops).createShader(r),
+                // Rasterised once: the blur does not re-run as the page scrolls. The cover is asked for at a small width (it is blurred
+                // past recognition), so the decode is cheap and the same on every device.
+                child: RepaintBoundary(
+                  // The 60 % fade folded into the blur's filter: one offscreen pass instead of a blur layer inside an opacity layer.
+                  child: ImageFiltered(
+                    imageFilter: ImageFilter.compose(outer: _fade60, inner: ImageFilter.blur(sigmaX: 36, sigmaY: 36, tileMode: TileMode.decal)),
+                    child: Transform.scale(scale: 1.4, child: HomeCoverImage(url: cover, width: 160)),
+                  ),
+                ),
               ),
             ),
-          const DecoratedBox(
-            decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00000000), Color(0xFF000000)], stops: [0.35, 1])),
-          ),
           // On the page gutter, like the cover and copy below it.
           Positioned(
             top: 8 + topInset,
@@ -234,7 +241,7 @@ class SeriesTitleBlock extends ConsumerWidget {
           focusNode: titleFocus,
           child: Semantics(
             container: true, // LetterReveal carries the one header node (G2)
-            child: LetterReveal(s.title, role: gt.typeTitle1, screenId: 'series', wght: 700, maxLines: 3),
+            child: LetterReveal(s.title, role: gt.typeTitle1, screenId: 'series', wght: 600, maxLines: 3),
           ),
         ),
         if (by.isNotEmpty) ...[const SizedBox(height: 4), GlassLabel(by, role: gt.typeFootnote, color: gt.colorLabel2, maxLines: 2)],
@@ -291,6 +298,23 @@ class SeriesTags extends ConsumerWidget {
   }
 }
 
+/// The official links without repeats: the enrichment lists the same site more than once ("WEBTOON", "Naver Webtoon", "WEBTOON"), so a
+/// link whose label (ignoring case, spaces and punctuation) or host (ignoring `www.`) was already listed is dropped, first one wins.
+List<({String site, String url})> uniqueOfficial(List<({String site, String url})> links) {
+  final labels = <String>{}, hosts = <String>{};
+  final out = <({String site, String url})>[];
+  for (final l in links) {
+    final label = l.site.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final host = (Uri.tryParse(l.url)?.host ?? '').toLowerCase().replaceFirst(RegExp(r'^www\.'), '');
+    if (label.isNotEmpty && labels.contains(label)) continue;
+    if (host.isNotEmpty && hosts.contains(host)) continue;
+    labels.add(label);
+    if (host.isNotEmpty) hosts.add(host);
+    out.add(l);
+  }
+  return out;
+}
+
 /// Read officially (glass 8.12): up to 3 site chips from the enrichment, opened externally.
 class OfficialLinks extends ConsumerWidget {
   const OfficialLinks({super.key, required this.data});
@@ -307,7 +331,7 @@ class OfficialLinks extends ConsumerWidget {
         GlassLabel('Read officially', role: gt.typeFootnote, color: gt.colorLabel2, wght: 600),
         const SizedBox(height: 6),
         Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final o in e.official.take(3))
+          for (final o in uniqueOfficial(e.official).take(3))
             GlassChip(
               label: o.site,
               kind: GlassChipKind.assist,
@@ -371,5 +395,10 @@ class GenreFlight extends ConsumerWidget {
 bool followPending(WidgetRef ref) => ref.watch(updatesProvider.select((s) => s.valueOrNull?.actionPending ?? false));
 
 String resolveCover(WidgetRef ref, String url) => url.isEmpty ? url : resolveApiResourceUrl(ref.read(apiBaseUrlProvider), url);
+
+/// The band's mask: full over the top fifth, then a smoothstep to nothing at the bottom edge (eight eased stops, no visible knee).
+final List<Color> _bandMask = [for (final t in _bandMaskStops) Color.fromRGBO(255, 255, 255, t <= 0.2 ? 1 : 1 - _smooth((t - 0.2) / 0.8))];
+const List<double> _bandMaskStops = [0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
+double _smooth(double x) => x * x * (3 - 2 * x);
 
 const ColorFilter _fade60 = ColorFilter.matrix(<double>[1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0.6, 0]);

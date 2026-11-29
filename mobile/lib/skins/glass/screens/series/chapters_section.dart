@@ -145,7 +145,7 @@ class ChaptersHeader extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Expanded(child: Semantics(header: true, headingLevel: 2, child: GlassLabel(d.novel ? 'Contents' : 'Chapters', role: gt.typeTitle2, wght: 700))),
+                Expanded(child: Semantics(header: true, headingLevel: 2, child: GlassLabel(d.novel ? 'Contents' : 'Chapters', role: gt.typeTitle2))),
                 GlassButton(
                     key: const ValueKey('chapters-select'),
                     label: chapters.selection.isActive ? 'Done' : 'Select',

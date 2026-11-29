@@ -21,6 +21,14 @@ GlassSourceHealth healthOf(SourceSummary s) => switch (s.health?.status) {
       _ => GlassSourceHealth.unknown,
     };
 
+/// The line a source row shows beside its tags: the connector's own description when it says something the row does not (short enough
+/// to read whole on one line, and not the stock "Browse and read from X" sentence), else nothing, so the language and 18+ tags show.
+String sourceNote(SourceSummary s) {
+  final d = s.description.trim();
+  final stock = d.toLowerCase().startsWith('browse and read') || d.toLowerCase().startsWith('read manga from') || d.toLowerCase() == s.name.toLowerCase();
+  return stock || d.length > 32 ? '' : d;
+}
+
 /// One source row: the row card with its swipe actions (Pin / Unpin), a menu on the trailing long press and a `p` key to pin.
 class GlassSourceListRow extends ConsumerWidget {
   const GlassSourceListRow({
@@ -50,15 +58,16 @@ class GlassSourceListRow extends ConsumerWidget {
     final card = GlassSourceRowCard(
       sourceId: source.id,
       name: source.name,
-      description: offline ? 'Needs a connection' : source.description,
+      description: offline ? 'Needs a connection' : sourceNote(source),
       language: (source.language ?? 'en').toUpperCase(),
       health: healthOf(source),
       demoted: source.health?.demoted ?? false,
       mature: source.mature,
       pinned: pinned,
-      logo: source.iconUrl == null || source.iconUrl!.isEmpty ? null : HomeCoverImage(url: source.iconUrl, width: 44),
+      logo: source.iconUrl == null || source.iconUrl!.isEmpty ? null : HomeCoverImage(url: source.iconUrl, width: 44, name: source.name, tileWhileLoading: true),
       onTap: open,
       onPin: enabled ? onPin : null,
+      trailing: trailingHandle,
       enabled: enabled,
       disabledReason: offline ? 'Needs a connection' : _reason,
     );
@@ -70,13 +79,18 @@ class GlassSourceListRow extends ConsumerWidget {
         }
         return KeyEventResult.ignored;
       },
-      child: GlassSwipeRow(
+      // The 8 px gap lives in the row, so pinned rows (a reorder list with no gap of its own) and the rest read at one rhythm.
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        // No trailing ⋯: its only action is Pin / Unpin, which the card's own pin toggle already is (a swipe still offers it).
+        child: GlassSwipeRow(
+        showMore: false,
         name: source.name,
         trailing: enabled
             ? [SwipeAction(id: 'pin', label: pinned ? 'Unpin' : 'Pin', glyph: GlassGlyph.pushPin.regular, tone: SwipeTone.iris, run: () async => onPin())]
             : const [],
-        child: Row(children: [Expanded(child: card), if (trailingHandle != null) trailingHandle!]),
-      ),
+        child: card,
+      ),),
     );
   }
 }

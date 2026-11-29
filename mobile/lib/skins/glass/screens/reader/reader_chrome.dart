@@ -139,7 +139,8 @@ class _GlassReaderChromeState extends ConsumerState<GlassReaderChrome> with Tick
         final t = host.pageTinted && tint != null && tint.a > 0.01 ? tint.withValues(alpha: 1) : null;
         return RainOnGlassHost(
           active: host.rainOn && visible,
-          light: ref.watch(glassLightAngleProvider).valueOrNull ?? kLightAngleRest,
+          // Only the rain reads the live angle: watching it here rebuilt the whole chrome at the accelerometer's rate, hidden or not.
+          light: host.rainOn && visible ? ref.watch(glassLightAngleProvider).valueOrNull ?? kLightAngleRest : kLightAngleRest,
           child: Stack(
           clipBehavior: Clip.none,
           children: [
@@ -180,6 +181,8 @@ class _GlassReaderChromeState extends ConsumerState<GlassReaderChrome> with Tick
         builder: (context, child) {
           final v = _shown.value.clamp(0.0, 1.0);
           if (v >= 1) return child!;
+          // Fully dematerialised (and not asked back) it is nothing: its glass, tickers and per-frame rebuilds are not mounted at all.
+          if (v <= 0 && !widget.state.chromeVisible) return const SizedBox.shrink();
           return Opacity(
             opacity: v,
             child: Transform.scale(
@@ -310,8 +313,9 @@ class _SoftEdges extends StatelessWidget {
           ),
         );
     return Positioned.fill(
-      child: FadeTransition(
-        opacity: shown,
+      child: AnimatedBuilder(
+        animation: shown,
+        builder: (context, child) => shown.value <= 0 ? const SizedBox.shrink() : FadeTransition(opacity: shown, child: child),
         child: Column(children: [edge(Alignment.topCenter, top), const Spacer(), edge(Alignment.bottomCenter, bottom)]),
       ),
     );

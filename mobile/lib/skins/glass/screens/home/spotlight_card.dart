@@ -271,7 +271,7 @@ class SpotlightText extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (spec.aiWhy) ...[const MachineBadge(), const SizedBox(width: 4)],
-              Flexible(child: GlassLabel(spec.why!, role: gt.typeFootnote, italic: true, color: gt.colorLabel2, maxLines: 2, textAlign: wide ? TextAlign.start : TextAlign.center)),
+              Flexible(child: GlassLabel(spec.why!, role: gt.typeFootnote, color: gt.colorLabel2, maxLines: 2, textAlign: wide ? TextAlign.start : TextAlign.center)),
             ],
           ),
         ],

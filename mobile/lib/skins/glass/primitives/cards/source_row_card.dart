@@ -9,15 +9,16 @@ import 'package:manhwamaniacs/skins/glass/primitives/glass_button.dart';
 import 'package:manhwamaniacs/skins/glass/primitives/glyphs.dart';
 import 'package:manhwamaniacs/skins/glass/primitives/icon_button.dart';
 
-/// A source row (glass 7.7): 64 tall: a 44 px logo (radius 10, or the monogram when [logo] is null or fails),
-/// the name in `headline` followed by the 10 px health bead and the language tag, a one-line description,
-/// an 18+ tag when mature, and the pin toggle.
+/// A source row (glass 7.7): 64 tall: a 44 px logo (radius 10, or the monogram when [logo] is null or fails), the name in `headline`
+/// with the 10 px health bead, then one line under it: the language tag and the 18+ tag, or the short [description] when the source has
+/// one worth reading (never a sentence that only repeats the name), and the pin toggle, then the row's own [trailing] control (the
+/// reorder handle) inside the card, so the two controls sit together.
 class GlassSourceRowCard extends StatelessWidget {
   const GlassSourceRowCard({
     super.key,
     required this.sourceId,
     required this.name,
-    required this.description,
+    this.description = '',
     this.language = 'EN',
     this.health = GlassSourceHealth.unknown,
     this.demoted = false,
@@ -26,6 +27,7 @@ class GlassSourceRowCard extends StatelessWidget {
     this.logo,
     this.onTap,
     this.onPin,
+    this.trailing,
     this.enabled = true,
     this.disabledReason,
   });
@@ -43,6 +45,7 @@ class GlassSourceRowCard extends StatelessWidget {
   final Widget? logo;
   final VoidCallback? onTap;
   final VoidCallback? onPin;
+  final Widget? trailing;
   final bool enabled;
   final String? disabledReason;
 
@@ -66,19 +69,19 @@ class GlassSourceRowCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // The name wraps (two lines) and the bead and tags flow after it, onto the next line when they must.
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 4,
-                      runSpacing: 2,
+                    // The name stays on one line (rows of one list share one height); the bead follows it.
+                    Row(
                       children: [
-                        GlassLabel(name, role: gt.typeHeadline, maxLines: 2),
+                        Flexible(child: GlassLabel(name, role: gt.typeHeadline)),
+                        const SizedBox(width: 8),
                         GlassHealthBead(status: health, demoted: demoted),
-                        GlassChip(label: language, kind: GlassChipKind.tag),
-                        if (mature) const GlassBadge.mature(),
                       ],
                     ),
-                    if (description.isNotEmpty) GlassLabel(description, role: gt.typeFootnote, color: gt.colorLabel2),
+                    const SizedBox(height: 4),
+                    if (description.isNotEmpty)
+                      GlassLabel(description, role: gt.typeFootnote, color: gt.colorLabel2)
+                    else
+                      Row(children: [GlassChip(label: language, kind: GlassChipKind.tag), if (mature) ...[const SizedBox(width: 4), const GlassBadge.mature()]]),
                   ],
                 ),
               ),
@@ -89,6 +92,7 @@ class GlassSourceRowCard extends StatelessWidget {
                 onColor: gt.colorIris400,
                 onPressed: onPin,
               ),
+              if (trailing != null) trailing!,
             ],
           ),
         ),

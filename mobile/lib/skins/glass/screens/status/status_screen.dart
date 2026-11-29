@@ -174,7 +174,7 @@ class _StatusScreenState extends ConsumerState<StatusScreen> {
     final note = GlassText('Everything here reads endpoints that already exist; nothing on this page changes the server except Check now.', role: gt.typeFootnote, color: gt.colorLabel3);
 
     return page([
-      GlassText('ADMINISTRATION', role: gt.typeCaption1, color: gt.colorLabel2),
+      GlassText('Administration', role: gt.typeCaption1, color: gt.colorLabel2),
       const SizedBox(height: 12),
       LayoutBuilder(
         builder: (context, c) => Center(

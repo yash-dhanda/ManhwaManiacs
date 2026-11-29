@@ -117,7 +117,7 @@ class GlassWorldCard extends StatelessWidget {
           Row(
             children: [
               if (ai) ...[const MachineBadge(), const SizedBox(width: 4)],
-              Expanded(child: GlassLabel(why, role: gt.typeFootnote, italic: true, color: gt.colorLabel2)),
+              Expanded(child: GlassLabel(why, role: gt.typeFootnote, color: gt.colorLabel2)),
               if (ai && friendName != null) Padding(padding: const EdgeInsets.only(left: 4), child: _FriendChip(friendName!)),
             ],
           ),

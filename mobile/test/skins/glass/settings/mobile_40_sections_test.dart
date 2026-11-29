@@ -145,7 +145,7 @@ void main() {
   group('Security', () {
     m40Test('client errors, then invalid_credentials inline on Current without a sign-out', (t) async {
       await pumpSection(t, '/settings/security', extra: [], admin: false);
-      await t.tap(find.text('Change password'));
+      await t.tap(find.widgetWithText(GlassButton, 'Change password'));
       await m40Settle(t, 300);
       expect(find.text('Enter your current password'), findsOneWidget);
       expect(find.text('Enter a new password'), findsOneWidget);
@@ -162,7 +162,7 @@ void main() {
       await t.enterText(fields.at(0), 'old-password');
       await t.enterText(fields.at(1), 'new-password-1');
       await t.enterText(fields.at(2), 'new-password-1');
-      await t.tap(find.text('Change password'));
+      await t.tap(find.widgetWithText(GlassButton, 'Change password'));
       await m40Settle(t, 600);
       expect(find.text("That isn't your current password."), findsOneWidget);
       expect(FakeAuth.calls, isNot(contains('logout')));
@@ -174,7 +174,7 @@ void main() {
       await t.enterText(fields.at(0), 'old-password');
       await t.enterText(fields.at(1), 'new-password-1');
       await t.enterText(fields.at(2), 'new-password-1');
-      await t.tap(find.text('Change password'));
+      await t.tap(find.widgetWithText(GlassButton, 'Change password'));
       await m40Settle(t, 600);
       expect(find.text('Pick something less common.'), findsOneWidget);
 
@@ -183,7 +183,7 @@ void main() {
       await t.enterText(fields.at(0), 'old-password');
       await t.enterText(fields.at(1), 'new-password-1');
       await t.enterText(fields.at(2), 'new-password-1');
-      await t.tap(find.text('Change password'));
+      await t.tap(find.widgetWithText(GlassButton, 'Change password'));
       await m40Settle(t, 300);
       expect(find.text('Try again in 42 s'), findsOneWidget);
       await t.pump(const Duration(seconds: 1));
@@ -389,9 +389,9 @@ void main() {
       await pumpSection(t, '/settings/about?sheet=licenses');
       await m40Settle(t, 800);
       expect(find.text('Open-source licences'), findsWidgets);
-      expect(find.text('FONTS'), findsOneWidget);
-      expect(find.text('APP PACKAGES'), findsOneWidget);
-      expect(find.text('ARTWORK AND SOUNDS'), findsOneWidget);
+      expect(find.text('Fonts'), findsOneWidget);
+      expect(find.text('App packages'), findsOneWidget);
+      expect(find.text('Artwork and sounds'), findsOneWidget);
       expect(find.text('OFL-1.1'), findsOneWidget);
       expect(find.text('CC0'), findsOneWidget);
       await t.enterText(find.byType(EditableText).last, 'zzz');

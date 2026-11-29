@@ -34,12 +34,18 @@ void main() {
       expect((a.top, a.bottom), (123.0, 24.0));
       expect(GlassInsets.compute(frame: GlassFrameKind.phone, safe: safe, keyboard: 300, accessory: true).bottom, 50);
     });
-    test('edge plateaus', () {
-      expect(GlassInsets.topPlateau(frame: GlassFrameKind.phone, safeTop: 47, toast: false), 99);
-      expect(GlassInsets.topPlateau(frame: GlassFrameKind.phone, safeTop: 47, toast: true), 203);
-      expect(GlassInsets.topPlateau(frame: GlassFrameKind.tablet, safeTop: 47, toast: true), 107); // wider frames clear the status bar too
-      expect(GlassInsets.bottomPlateau(frame: GlassFrameKind.phone, safeBottom: 34, accessory: true), 175);
-      expect(GlassInsets.bottomPlateau(frame: GlassFrameKind.desktop, safeBottom: 34, accessory: true), 24);
+    test('edge plateaus hold only the bar row: nav row glyphs on top, dock glyphs below; a toast or the accessory never grows them', () {
+      expect(GlassInsets.topPlateau(frame: GlassFrameKind.phone, safeTop: 47), 79);
+      expect(GlassInsets.topPlateau(frame: GlassFrameKind.tablet, safeTop: 47), 87); // wider frames clear the status bar too
+      expect(GlassInsets.bottomPlateau(frame: GlassFrameKind.phone, safeBottom: 34), 98);
+      expect(GlassInsets.bottomPlateau(frame: GlassFrameKind.desktop, safeBottom: 34), 16);
+    });
+    test('the bands stay inside the scroll insets: content clears the bars, the fade is what scrolls under them', () {
+      for (final frame in GlassFrameKind.values) {
+        final i = GlassInsets.compute(frame: frame, safe: safe, keyboard: 0, accessory: false);
+        expect(GlassInsets.topPlateau(frame: frame, safeTop: 47), lessThanOrEqualTo(i.top));
+        expect(GlassInsets.bottomPlateau(frame: frame, safeBottom: 34), lessThanOrEqualTo(i.bottom + 16));
+      }
     });
     test('focus never lands under a bar: the shift is the overlap plus 8', () {
       expect(focusOverlapShift(focused: const Rect.fromLTWH(0, 50, 100, 40), viewportHeight: 800, topBand: 107, bottomBand: 119), 50 - 107 - 8);
