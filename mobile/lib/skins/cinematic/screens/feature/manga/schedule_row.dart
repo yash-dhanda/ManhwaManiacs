@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:manhwamaniacs/core/time/locked_until.dart';
+import 'package:manhwamaniacs/core/time/chapter_lock_row.dart';
 import 'package:manhwamaniacs/features/downloads/models/download_chapter_state.dart';
 import 'package:manhwamaniacs/features/downloads/queue/download_queue_controller.dart';
 import 'package:manhwamaniacs/features/downloads/utils/download_mark.dart';
@@ -154,8 +154,14 @@ class _ScheduleRowState extends State<ScheduleRow> {
     }
   }
 
+  /// A locked row listens to the app's one lock ticker and redraws itself (only itself) as its countdown moves; an open row has no
+  /// listener at all.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => widget.chapter.lockedUntil == null
+      ? _row(context, const ChapterLockState.open())
+      : ChapterLockBuilder(lockedUntil: widget.chapter.lockedUntil, builder: _row);
+
+  Widget _row(BuildContext context, ChapterLockState lock) {
     final t = cineOf(context);
     final ink = CineAmbient.of(context).ink;
     final c = widget.chapter;
@@ -172,11 +178,10 @@ class _ScheduleRowState extends State<ScheduleRow> {
     );
     final failed = mark is MarkFailed;
     final date = chapterDateLabel(c.releaseDate);
-    // Early access: where the date would be, when it opens. Minute granularity; a rebuild refreshes it, and once the instant
-    // passes the date is back by itself.
-    final locked = c.isLocked();
+    // Early access: where the date would be, when it opens, moved by the shared lock ticker; once the instant passes the row is
+    // an open chapter and the date is back by itself.
     final caption = [
-      if (locked) 'OPENS IN ${compactRemaining(lockRemaining(c.lockedUntil!)).toUpperCase()}' else if (date != null) date,
+      if (lock.locked) lock.opensIn!.toUpperCase() else if (date != null) date,
       if (c.pageCount > 0) '${c.pageCount} PAGES',
     ].join(' · ');
     final text = read ? t.colorInk45 : t.colorInk100;
@@ -300,7 +305,7 @@ class _ScheduleRowState extends State<ScheduleRow> {
       button: true,
       selected: widget.selected,
       label: '${label.primary}${label.secondary != null ? ', ${label.secondary}' : ''}'
-          '${read ? ', read' : ''}${widget.current ? ', reading' : ''}',
+          '${read ? ', read' : ''}${widget.current ? ', reading' : ''}${lock.locked ? ', ${lock.spoken!.toLowerCase()}' : ''}',
       child: Listener(
         onPointerDown: (_) => widget.onPress?.call(),
         child: InkWell(

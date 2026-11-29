@@ -58,21 +58,24 @@ SeriesResume seriesResume(List<SourceChapterSummary> order, Map<String, SourceCh
   return (label: 'All caught up', chapterKey: null, page: null, number: null, caughtUp: true, started: true);
 }
 
-/// The rows the select-mode helpers see.
+/// The rows the select-mode helpers see. A chapter still in early access is not among them: "Next 10" and "All" never pick it.
 List<SelectableChapter> selectableChapters(List<SourceChapterSummary> order, Map<String, SourceChapterProgress> progress, Set<String> saved) => [
-      for (final c in order) (key: c.id, number: c.number, title: c.title, isRead: progress[c.id]?.completed ?? false, isDownloaded: saved.contains(c.id)),
+      for (final c in order)
+        if (!c.isLocked()) (key: c.id, number: c.number, title: c.title, isRead: progress[c.id]?.completed ?? false, isDownloaded: saved.contains(c.id)),
     ];
 
-/// Requests for [chapters] in the one shape `enqueueChapters` takes.
+/// Requests for [chapters] in the one shape `enqueueChapters` takes. A chapter still in early access is left out: there is nothing
+/// to download until it opens.
 List<ChapterQueueRequest> seriesQueueRequests(GlassSeriesData d, Iterable<SourceChapterSummary> chapters) => [
       for (final c in chapters)
-        (
-          id: (sourceId: d.sourceId, seriesKey: d.seriesKey, chapterKey: c.id),
-          chapterNumber: c.number,
-          title: c.title,
-          seriesTitle: d.title,
-          kind: d.novel ? DownloadKind.novel : DownloadKind.manga,
-        ),
+        if (!c.isLocked())
+          (
+            id: (sourceId: d.sourceId, seriesKey: d.seriesKey, chapterKey: c.id),
+            chapterNumber: c.number,
+            title: c.title,
+            seriesTitle: d.title,
+            kind: d.novel ? DownloadKind.novel : DownloadKind.manga,
+          ),
     ];
 
 /// Mark read and Mark unread (glass 8.12; cinematic 8.17, the one contract): `POST /reader/progress/batch` with `manual: true` rows in
