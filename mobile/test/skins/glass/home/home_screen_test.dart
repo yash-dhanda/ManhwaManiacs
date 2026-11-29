@@ -389,16 +389,12 @@ void main() {
     await pumpFor(t, 600);
   });
 
-  homeTest('the accessory publishes Continue once the spotlight scrolls out and clears on return', (t) async {
+  homeTest('the accessory never publishes a Continue strip, scrolled or not', (t) async {
     final rig = await pumpHome(t, homeRepoOf('ready'));
     GlassAccessoryState acc() => rig.container.read(glassAccessoryProvider);
     expect(acc().continueItem, isNull);
     await t.fling(find.byType(Scrollable).first, const Offset(0, -900), 2500);
     await pumpFor(t, 1200);
-    expect(acc().continueItem, isNotNull);
-    expect(acc().continueItem!.title, startsWith('Continue '));
-    await t.fling(find.byType(Scrollable).first, const Offset(0, 1800), 4000);
-    await pumpFor(t, 1500);
     expect(acc().continueItem, isNull);
   });
 
