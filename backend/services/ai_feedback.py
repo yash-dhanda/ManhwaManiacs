@@ -4,6 +4,12 @@
 (``/home``, ``/ai/similar``, world recommendations, the onboarding seeds) drops
 the ``not_interested`` targets through :func:`not_interested`; the taste block
 of the AI prompts names the ``liked_pick`` titles through :func:`liked_titles`.
+
+``already_read`` (the Discover deck's "I read this elsewhere") is a refusal as
+far as every offering surface is concerned -- it is never wanted back -- so
+:func:`not_interested` returns it with the rest and nothing else needed to
+change. It is not an undoable "not interested": ``/ai/feedback``'s ``undo`` and
+``clear`` act on ``not_interested`` only.
 """
 
 from __future__ import annotations
@@ -24,20 +30,22 @@ def _scope(stmt, user_id: int | None, profile_id: int | None, signal: str):
     )
 
 
-def not_interested(
-    db: Session, user_id: int | None, profile_id: int | None
+#: Verdicts that mean "never offer this again".
+REFUSALS = ("not_interested", "already_read")
+
+
+def _targets(
+    db: Session, user_id: int | None, profile_id: int | None, signals: tuple[str, ...]
 ) -> tuple[set[tuple[str, str]], set[int]]:
-    """``(source pairs, anilist ids)`` this profile does not want offered."""
     if user_id is None or profile_id is None:
         return set(), set()
     pairs: set[tuple[str, str]] = set()
     ids: set[int] = set()
     rows = db.execute(
-        _scope(
-            select(AiFeedback.source_id, AiFeedback.series_key, AiFeedback.anilist_id),
-            user_id,
-            profile_id,
-            "not_interested",
+        select(AiFeedback.source_id, AiFeedback.series_key, AiFeedback.anilist_id).where(
+            AiFeedback.user_id == user_id,
+            AiFeedback.profile_id == profile_id,
+            AiFeedback.signal.in_(signals),
         )
     ).all()
     for source_id, series_key, anilist_id in rows:
@@ -46,6 +54,30 @@ def not_interested(
         if anilist_id is not None:
             ids.add(int(anilist_id))
     return pairs, ids
+
+
+def not_interested(
+    db: Session, user_id: int | None, profile_id: int | None
+) -> tuple[set[tuple[str, str]], set[int]]:
+    """``(source pairs, anilist ids)`` this profile does not want offered:
+    ``not_interested`` and ``already_read`` targets."""
+    return _targets(db, user_id, profile_id, REFUSALS)
+
+
+def declined(
+    db: Session, user_id: int | None, profile_id: int | None
+) -> tuple[set[tuple[str, str]], set[int]]:
+    """Targets the profile said it is NOT interested in (``already_read`` is
+    left out: a series already read says what they like, not what to avoid)."""
+    return _targets(db, user_id, profile_id, ("not_interested",))
+
+
+def liked(
+    db: Session, user_id: int | None, profile_id: int | None
+) -> tuple[set[tuple[str, str]], set[int]]:
+    """``(source pairs, anilist ids)`` of the profile's liked picks -- already
+    taken up, so the Discover deck does not offer them again."""
+    return _targets(db, user_id, profile_id, ("liked_pick",))
 
 
 def anilist_title(db: Session, anilist_id: int) -> str | None:

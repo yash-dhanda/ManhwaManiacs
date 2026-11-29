@@ -50,6 +50,10 @@ STYLES = (
     "chibi", "watercolour", "dark-realism",
 )
 WEIGHTS = (-1, 0, 1, 2)
+#: What the onboarding steps own inside ``reading_profiles.taste``. Any other
+#: key in that JSON (the Discover interview's ``interview``) belongs to someone
+#: else and is carried through every write untouched.
+TASTE_KEYS = ("formats", "genres", "styles", "seeds")
 MAX_GENRES = 80
 MAX_SEEDS = 50
 CATALOG_GENRES = 40
@@ -103,9 +107,13 @@ def write_taste(profile: ReadingProfile, patch: dict[str, Any]) -> dict[str, Any
         if len(merged) > MAX_GENRES:
             raise _invalid(f"At most {MAX_GENRES} genres can be weighted.")
         current["genres"] = merged
-    profile.taste = json.dumps(
-        {k: current[k] for k in ("formats", "genres", "styles", "seeds")}
+    stored = _loads(profile.taste) if profile.taste else None
+    others = (
+        {k: v for k, v in stored.items() if k not in TASTE_KEYS}
+        if isinstance(stored, dict)
+        else {}
     )
+    profile.taste = json.dumps({**others, **{k: current[k] for k in TASTE_KEYS}})
     current["step"] = _onboarding_out(profile.onboarding_step)
     return current
 
