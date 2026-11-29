@@ -58,10 +58,8 @@ void main() {
     await pull(t, -40);
     await settleReader(t, ms: 400);
     expect(chromeOn(t), isFalse);
-    // The bottom capsule dematerialises with the chrome; its readout is neither painted nor tappable any more.
-    expect(find.textContaining(' / 6').hitTestable(), findsNothing, reason: 'no "n / 6" pill floats over the page');
-    final capsule = t.widgetList<Opacity>(find.ancestor(of: find.textContaining(' / 6'), matching: find.byType(Opacity)));
-    expect(capsule.any((o) => o.opacity == 0), isTrue, reason: 'the readout sits inside a fully transparent group');
+    // The bottom capsule dematerialises with the chrome and a hidden chrome is not built at all, so no "n / 6" readout exists.
+    expect(find.textContaining(' / 6'), findsNothing, reason: 'no "n / 6" pill floats over the page');
     await pull(t, 70);
     await settleReader(t, ms: 400);
     expect(chromeOn(t), isFalse, reason: 'only a double tap opens the menu');
