@@ -139,6 +139,15 @@ class Changelog(BaseModel):
 # consume the exact same source of truth.
 _RELEASE_NOTES: list[ChangelogEntry] = [
     ChangelogEntry(
+        version="1.0.5",
+        build=63,
+        date="November 2026",
+        highlights=[
+            "Series page in the Glass look: one header instead of two, with Share, Bookmark and More beside the close button, and the series title takes its place there once the big title scrolls away. The dark band no longer ends in a hard edge across the cover and the backdrop is smooth instead of blocky",
+            "Series page: the title no longer runs under the action icons, and the Start reading, Add to library and download buttons share one height, radius and spacing",
+        ],
+    ),
+    ChangelogEntry(
         version="1.0.4",
         build=62,
         date="November 2026",
