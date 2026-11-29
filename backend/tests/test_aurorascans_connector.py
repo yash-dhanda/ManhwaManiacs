@@ -187,10 +187,13 @@ def test_paid_chapter_pages_raise_locked_without_instant(
     with patch.object(aurorascans_connector._http, "get_json", return_value=payload):
         with pytest.raises(ChapterLockedError) as info:
             aurorascans_connector.get_chapter_pages(f"{SNAKE}/chapters/chapter-114")
-    assert info.value.locked_until is None
-    assert (
-        aurorascans_connector.find_page(f"{SNAKE}/chapters/chapter-114:1") is None
-    )
+        assert info.value.locked_until is None
+        # Still inside the patch: outside it ``find_page`` asks the live site,
+        # which serves this chapter once it is free, and the test then reads the
+        # internet instead of the payload.
+        assert (
+            aurorascans_connector.find_page(f"{SNAKE}/chapters/chapter-114:1") is None
+        )
 
 
 def test_chapter_pages_failure_propagates_but_404_is_empty(
