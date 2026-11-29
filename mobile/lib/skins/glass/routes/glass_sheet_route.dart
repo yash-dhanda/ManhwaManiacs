@@ -171,6 +171,7 @@ class GlassSheetPage<T> extends Page<T> {
     this.centerTitle = false,
     this.leading,
     this.trailing,
+    this.titleBuilder,
     this.status,
     this.onRetry,
     this.errorText,
@@ -190,6 +191,9 @@ class GlassSheetPage<T> extends Page<T> {
   final bool centerTitle;
   final Widget? leading;
   final Widget? trailing;
+
+  /// See [GlassSheetScaffold.titleBuilder].
+  final Widget Function(BuildContext context, Widget title)? titleBuilder;
   final ValueListenable<GlassSheetStatus>? status;
   final VoidCallback? onRetry;
   final String? errorText;
@@ -633,6 +637,7 @@ class _GlassSheetBodyState<T> extends ConsumerState<GlassSheetBody<T>> with Tick
         centerTitle: page.centerTitle,
         leading: page.leading,
         trailing: page.trailing,
+        titleBuilder: page.titleBuilder,
         titleFocus: _title,
         status: status,
         onRetry: page.onRetry,

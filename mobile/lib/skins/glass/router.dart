@@ -19,6 +19,7 @@ import 'package:manhwamaniacs/skins/glass/dev/glass_dev_index.dart';
 import 'package:manhwamaniacs/skins/glass/dev/glass_gallery.dart';
 import 'package:manhwamaniacs/skins/glass/dev/overlay_sections.dart';
 import 'package:manhwamaniacs/skins/glass/dev/shell_demo.dart';
+import 'package:manhwamaniacs/skins/glass/frame.dart' show GlassFrame, GlassFrameKind;
 import 'package:manhwamaniacs/skins/glass/prefs.dart' show glassMotionPrefsProvider;
 import 'package:manhwamaniacs/skins/glass/routes/depth_observer.dart';
 import 'package:manhwamaniacs/skins/glass/routes/glass_sheet_route.dart';
@@ -49,6 +50,7 @@ import 'package:manhwamaniacs/skins/glass/screens/reader/reader_screen.dart';
 import 'package:manhwamaniacs/skins/glass/screens/recap/recap_sheet.dart';
 import 'package:manhwamaniacs/skins/glass/screens/series/detent_from_throw.dart';
 import 'package:manhwamaniacs/skins/glass/screens/series/feature_screen.dart';
+import 'package:manhwamaniacs/skins/glass/screens/series/series_sheet_header.dart';
 import 'package:manhwamaniacs/skins/glass/screens/settings/settings_screen.dart';
 import 'package:manhwamaniacs/skins/glass/screens/sources/catalogue_screen.dart';
 import 'package:manhwamaniacs/skins/glass/screens/sources/sources_screen.dart';
@@ -190,6 +192,9 @@ GoRoute _seriesRoute(ScreenId id, GlobalKey<NavigatorState> root, Widget Functio
             opening: opening,
             wideForm: GlassWideForm.detailWindow,
             originRect: extra.originRect,
+            // The phone sheet's one header carries the page's actions and, once the big title has scrolled away, the series' name.
+            trailing: GlassFrame.ofSize(size) == GlassFrameKind.phone ? const SeriesSheetActions() : null,
+            titleBuilder: GlassFrame.ofSize(size) == GlassFrameKind.phone ? (context, title) => SeriesSheetTitle(fallback: title) : null,
             builder: (_) => GlassRouteFrame(routeKey: _keyOf(state), child: child),
           );
         }
