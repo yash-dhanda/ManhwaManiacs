@@ -11,6 +11,7 @@ import 'package:manhwamaniacs/features/library/providers/device_online_provider.
 import 'package:manhwamaniacs/features/updates/providers/updates_provider.dart';
 import 'package:manhwamaniacs/skins/glass/prefs.dart' show GlassMotionPrefs, glassMotionPrefsProvider;
 import 'package:manhwamaniacs/skins/glass/primitives/chip.dart';
+import 'package:manhwamaniacs/skins/glass/primitives/toast.dart';
 import 'package:manhwamaniacs/skins/glass/screens/discover_for_me/discover_for_me_screen.dart';
 
 import '../../../features/discover_for_me/discover_fakes.dart';
@@ -150,7 +151,8 @@ void main() {
     expect(rig.repo.swipes.last.action, SwipeAction.startReading);
     expect(find.text('Not on your sources yet — saved'), findsOneWidget);
     expect(_top('Title 3'), findsOneWidget);
-    await t.tap(find.text('Search'));
+    // The dock also carries a "Search" label, so take the toast's own action.
+    await t.tap(find.descendant(of: find.byType(GlassToastView), matching: find.text('Search')));
     await pumpFor(t, 800);
     expect(rig.shell.at, '/search');
   });
