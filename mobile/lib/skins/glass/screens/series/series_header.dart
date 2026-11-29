@@ -51,15 +51,21 @@ String? updatedAgo(String? raw, DateTime now) {
   return 'Updated today';
 }
 
-/// The top band (glass 8.12 Top band): the cover's blurred enlargement in the series palette fading to black, [height] 280 on phones and
-/// tablet frames, 240 on the desktop frame; the nav row's trailing glass group (share, bookmarks, ⋯) sits inside it.
+/// The top band (glass 8.12 Top band): the cover's blurred enlargement behind the nav row, easing out to nothing by [fadeEnd], which
+/// is where the header block starts (the header rises [height] - [fadeEnd] px onto the band), so no title, cover or chip ever sits
+/// under the tint. The nav row's trailing glass group (share, bookmarks, ⋯) sits inside it unless [actions] is false (the phone
+/// sheet's own header carries them).
 class SeriesBand extends ConsumerWidget {
-  const SeriesBand({super.key, required this.data, required this.height, required this.onMore, this.leading, this.topInset = 0});
+  const SeriesBand({super.key, required this.data, required this.height, required this.fadeEnd, required this.onMore, this.leading, this.topInset = 0, this.actions = true});
   final double topInset;
   final GlassSeriesData data;
   final double height;
+
+  /// Where the backdrop has faded to nothing, in px from the band's top.
+  final double fadeEnd;
   final void Function(Rect anchor) onMore;
   final Widget? leading;
+  final bool actions;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -71,55 +77,87 @@ class SeriesBand extends ConsumerWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (cover.isNotEmpty)
-            ExcludeSemantics(
-              // The band dissolves into the page instead of ending in a black edge: the sheet and the page behind it are not black, so a
-              // gradient painted to #000 left a hard line across the cover and the title. The mask eases the blur out to nothing.
-              child: ShaderMask(
-                blendMode: BlendMode.dstIn,
-                shaderCallback: (r) => LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: _bandMask, stops: _bandMaskStops).createShader(r),
-                // Rasterised once: the blur does not re-run as the page scrolls. The cover is asked for at a small width (it is blurred
-                // past recognition), so the decode is cheap and the same on every device.
-                child: RepaintBoundary(
-                  // The 60 % fade folded into the blur's filter: one offscreen pass instead of a blur layer inside an opacity layer.
-                  child: ImageFiltered(
-                    imageFilter: ImageFilter.compose(outer: _fade60, inner: ImageFilter.blur(sigmaX: 36, sigmaY: 36, tileMode: TileMode.decal)),
-                    child: Transform.scale(scale: 1.4, child: HomeCoverImage(url: cover, width: 160)),
-                  ),
-                ),
+          if (cover.isNotEmpty) ExcludeSemantics(child: SeriesBackdrop(url: cover, fadeEnd: fadeEnd)),
+          // On the page gutter, like the cover and copy below it.
+          if (actions || leading != null)
+            Positioned(
+              top: 8 + topInset,
+              left: GlassFrame.screenMargin(context),
+              right: GlassFrame.screenMargin(context),
+              child: Row(
+                children: [
+                  if (leading != null) leading!,
+                  const Spacer(),
+                  if (actions)
+                    Builder(
+                      builder: (c) => GlassGroup(
+                        key: const ValueKey('series-band-group'),
+                        twin: windowTwin(context),
+                        items: [
+                          GlassGroupItem(icon: GlassButtonIcon(GlassGlyph.arrowSquareOut.regular), label: 'Share', onPressed: () => copySeriesLink(ref, d)),
+                          GlassGroupItem(
+                            icon: GlassButtonIcon(GlassGlyph.bookmarkSimple.regular),
+                            label: 'Bookmarks for this series',
+                            onPressed: () => unawaited(ref.read(skinRouterProvider).push<void>(Routes.bookmarks({'source': d.sourceId, 'series': d.seriesKey}))),
+                          ),
+                          GlassGroupItem(icon: GlassButtonIcon(GlassGlyph.dotsThree.regular), label: 'More', onPressed: () => onMore(rectOf(c))),
+                        ],
+                      ),
+                    ),
+                ],
               ),
             ),
-          // On the page gutter, like the cover and copy below it.
-          Positioned(
-            top: 8 + topInset,
-            left: GlassFrame.screenMargin(context),
-            right: GlassFrame.screenMargin(context),
-            child: Row(
-              children: [
-                if (leading != null) leading!,
-                const Spacer(),
-                Builder(
-                  builder: (c) => GlassGroup(
-                    key: const ValueKey('series-band-group'),
-                    twin: windowTwin(context),
-                    items: [
-                      GlassGroupItem(icon: GlassButtonIcon(GlassGlyph.arrowSquareOut.regular), label: 'Share', onPressed: () => copySeriesLink(ref, d)),
-                      GlassGroupItem(
-                        icon: GlassButtonIcon(GlassGlyph.bookmarkSimple.regular),
-                        label: 'Bookmarks for this series',
-                        onPressed: () => unawaited(ref.read(skinRouterProvider).push<void>(Routes.bookmarks({'source': d.sourceId, 'series': d.seriesKey}))),
-                      ),
-                      GlassGroupItem(icon: GlassButtonIcon(GlassGlyph.dotsThree.regular), label: 'More', onPressed: () => onMore(rectOf(c))),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     );
   }
+}
+
+/// The band's backdrop: the cover drawn tiny ([_backdropSource] px wide, softened there) and scaled up to the band with the
+/// high-quality (bicubic) filter, so what shows is a smooth colour field rather than an enlarged bitmap or a big-radius blur (which
+/// blocks on some GPUs). Clipped to the band, so nothing bleeds past its bottom edge, and masked by a long smoothstep to nothing at
+/// [fadeEnd], at no more than [_backdropPeak] opacity: the page's own surface shows through everywhere.
+class SeriesBackdrop extends StatelessWidget {
+  const SeriesBackdrop({super.key, required this.url, required this.fadeEnd});
+  final String url;
+  final double fadeEnd;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) {
+          final w = box.maxWidth, h = box.maxHeight;
+          if (!w.isFinite || !h.isFinite || w <= 0 || h <= 0) return const SizedBox.shrink();
+          final k = w / _backdropSource;
+          return ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (r) {
+              final f = (fadeEnd / r.height).clamp(0.05, 1.0);
+              return LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: _backdropMask, stops: [for (final t in _backdropStops) t * f]).createShader(r);
+            },
+            // Rasterised once: the scale and the mask run on the finished tiny picture, not on a blur that re-runs as the page scrolls.
+            child: RepaintBoundary(
+              child: ClipRect(
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: Transform.scale(
+                    scale: k,
+                    alignment: Alignment.topLeft,
+                    filterQuality: FilterQuality.high,
+                    child: SizedBox(
+                      width: _backdropSource,
+                      height: h / k,
+                      child: ImageFiltered(
+                        imageFilter: ImageFilter.blur(sigmaX: 3, sigmaY: 3, tileMode: TileMode.clamp),
+                        child: HomeCoverImage(url: url, width: 160),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      );
 }
 
 /// In the desktop window (a `materialThick` content slab, glass 7.10) the page's controls are content twins, not live glass.
@@ -245,11 +283,11 @@ class SeriesTitleBlock extends ConsumerWidget {
           ),
         ),
         if (by.isNotEmpty) ...[const SizedBox(height: 4), GlassLabel(by, role: gt.typeFootnote, color: gt.colorLabel2, maxLines: 2)],
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         SeriesTags(data: d, mature: mature),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         GlassLabel(facts, key: const ValueKey('series-facts'), role: gt.typeCaption1, color: gt.colorLabel2),
-        if (score != null && score.isNotEmpty) ...[const SizedBox(height: 2), GlassLabel(score, key: const ValueKey('series-score'), role: gt.typeCaption1, color: gt.colorLabel2)],
+        if (score != null && score.isNotEmpty) ...[const SizedBox(height: 4), GlassLabel(score, key: const ValueKey('series-score'), role: gt.typeCaption1, color: gt.colorLabel2)],
       ],
     );
   }
@@ -277,8 +315,8 @@ class SeriesTags extends ConsumerWidget {
     final genres = ref.watch(sourceGenresProvider(d.sourceId)).valueOrNull ?? const [];
     final status = d.series.status;
     return Wrap(
-      spacing: 6,
-      runSpacing: 6,
+      spacing: 8,
+      runSpacing: 8,
       children: [
         if (status != null && status.isNotEmpty) GlassChip(label: status[0].toUpperCase() + status.substring(1).toLowerCase(), kind: GlassChipKind.tag),
         for (final g in d.series.genres.take(limit))
@@ -329,8 +367,8 @@ class OfficialLinks extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         GlassLabel('Read officially', role: gt.typeFootnote, color: gt.colorLabel2, wght: 600),
-        const SizedBox(height: 6),
-        Wrap(spacing: 6, runSpacing: 6, children: [
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
           for (final o in uniqueOfficial(e.official).take(3))
             GlassChip(
               label: o.site,
@@ -396,9 +434,10 @@ bool followPending(WidgetRef ref) => ref.watch(updatesProvider.select((s) => s.v
 
 String resolveCover(WidgetRef ref, String url) => url.isEmpty ? url : resolveApiResourceUrl(ref.read(apiBaseUrlProvider), url);
 
-/// The band's mask: full over the top fifth, then a smoothstep to nothing at the bottom edge (eight eased stops, no visible knee).
-final List<Color> _bandMask = [for (final t in _bandMaskStops) Color.fromRGBO(255, 255, 255, t <= 0.2 ? 1 : 1 - _smooth((t - 0.2) / 0.8))];
-const List<double> _bandMaskStops = [0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
-double _smooth(double x) => x * x * (3 - 2 * x);
+const double _backdropSource = 32;
+const double _backdropPeak = 0.5;
 
-const ColorFilter _fade60 = ColorFilter.matrix(<double>[1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0.6, 0]);
+/// The backdrop's mask: [_backdropPeak] at the top, a smoothstep to nothing at the end (eight eased stops, no visible knee).
+const List<double> _backdropStops = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1];
+final List<Color> _backdropMask = [for (final t in _backdropStops) Color.fromRGBO(255, 255, 255, _backdropPeak * (1 - _smooth(t)))];
+double _smooth(double x) => x * x * (3 - 2 * x);

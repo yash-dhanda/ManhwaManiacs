@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manhwamaniacs/skins/glass/primitives/toast.dart';
 import 'package:manhwamaniacs/skins/glass/routes/nav_extra.dart';
-import 'package:manhwamaniacs/skins/glass/screens/series/series_detail.dart';
 import 'package:manhwamaniacs/skins/glass/skin_glass.dart';
 
 import '../shell/shell_rig.dart';
@@ -22,7 +21,10 @@ Future<({int layers, int shapes})> _caseCounts(WidgetTester t, Size size) async 
   rig.router.push<void>(_loc, extra: const GlassNavExtra()).ignore();
   await t.pump();
   await _settle(t);
-  await t.tap(find.descendant(of: find.byType(GlassSeriesPage), matching: find.bySemanticsLabel('More')).first);
+  // The ⋯ of the page's actions: in the phone sheet's header, in the band on the wider windows.
+  final sheetActions = find.byKey(const ValueKey('series-sheet-actions'));
+  final actions = sheetActions.evaluate().isNotEmpty ? sheetActions : find.byKey(const ValueKey('series-band-group'));
+  await t.tap(find.descendant(of: actions, matching: find.bySemanticsLabel('More')).first);
   await _settle(t);
   expect(find.text('Reading status…'), findsOneWidget);
   rig.container.read(glassToastProvider.notifier).show(const GlassToastSpec('Saved'));

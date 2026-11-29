@@ -1,4 +1,6 @@
 
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:manhwamaniacs/skins/glass/frame.dart';
@@ -21,10 +23,16 @@ class GlassGroupItem {
 /// `SkinGlassGroup` (one layer, one shape). A pressed icon's glow spreads into its neighbours at 30 %
 /// (one container, one light) (glass 7.2).
 class GlassGroup extends ConsumerStatefulWidget {
-  const GlassGroup({super.key, required this.items, this.twin, this.lb = 1.0, this.forcePressed});
+  const GlassGroup({super.key, required this.items, this.twin, this.lb = 1.0, this.forcePressed, this.extent, this.gap = 8});
   final List<GlassGroupItem> items;
   final GlassTwin? twin;
   final double lb;
+
+  /// The capsule's height and each icon cell's width; `hitMin` when null. A row that shares one height with its neighbours sets it.
+  final double? extent;
+
+  /// The space between icon cells: 8, or 0 where the icons should sit evenly inside the capsule.
+  final double gap;
 
   /// For the gallery: an item shown pressed.
   final int? forcePressed;
@@ -52,14 +60,15 @@ class _GlassGroupState extends ConsumerState<GlassGroup> with SingleTickerProvid
 
   @override
   Widget build(BuildContext context) {
-    final hit = GlassFrame.hitMin(context);
+    final hit = math.max(widget.extent ?? 0, GlassFrame.hitMin(context));
+    final gap = widget.gap;
     final n = widget.items.length;
-    final w = n * hit + (n - 1) * 8.0;
+    final w = n * hit + (n - 1) * gap;
     final size = Size(w, hit);
     final forced = widget.forcePressed;
     if (forced != null && _pressed != forced) {
       _pressed = forced;
-      _at = Offset(forced * (hit + 8) + hit / 2, hit / 2);
+      _at = Offset(forced * (hit + gap) + hit / 2, hit / 2);
       _glow.value = 1;
     }
     return SkinGlassGroup(
@@ -76,7 +85,7 @@ class _GlassGroupState extends ConsumerState<GlassGroup> with SingleTickerProvid
                 child: IgnorePointer(
                   child: AnimatedBuilder(
                     animation: _glow,
-                    builder: (context, _) => CustomPaint(painter: _GroupGlowPainter(pressed: _pressed, at: _at, amount: _glow.value, pitch: hit + 8, hit: hit, count: n)),
+                    builder: (context, _) => CustomPaint(painter: _GroupGlowPainter(pressed: _pressed, at: _at, amount: _glow.value, pitch: hit + gap, hit: hit, count: n)),
                   ),
                 ),
               ),
@@ -84,8 +93,8 @@ class _GlassGroupState extends ConsumerState<GlassGroup> with SingleTickerProvid
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   for (var i = 0; i < n; i++) ...[
-                    if (i > 0) const SizedBox(width: 8),
-                    _item(context, i, hit),
+                    if (i > 0) SizedBox(width: gap),
+                    _item(context, i, hit, gap),
                   ],
                 ],
               ),
@@ -96,7 +105,7 @@ class _GlassGroupState extends ConsumerState<GlassGroup> with SingleTickerProvid
     );
   }
 
-  Widget _item(BuildContext context, int i, double hit) {
+  Widget _item(BuildContext context, int i, double hit, double gap) {
     final it = widget.items[i];
     return SizedBox(
       width: hit,
@@ -121,7 +130,7 @@ class _GlassGroupState extends ConsumerState<GlassGroup> with SingleTickerProvid
         },
         builder: (context, info) {
           final g = info.glow.value;
-          if (g != null && g.on) _at = Offset(i * (hit + 8) + g.local.dx, g.local.dy);
+          if (g != null && g.on) _at = Offset(i * (hit + gap) + g.local.dx, g.local.dy);
           final selected = it.toggle ?? false;
           return Center(
             child: Icon(

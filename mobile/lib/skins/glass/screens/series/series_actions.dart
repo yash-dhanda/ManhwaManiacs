@@ -129,6 +129,9 @@ class SeriesActionsLogic {
   }
 }
 
+/// The height every control of the two action rows shares (the split button, Add to library, the secondary group), on the 4 px grid.
+const double _rowHeight = 48;
+
 /// The split primary and the secondary group (glass 8.12 Actions; the two page-level glass controls of 2.4.1 rule 2).
 class SeriesActions extends ConsumerWidget {
   const SeriesActions({super.key, required this.data, required this.resume, required this.commands, required this.logic, required this.onDownloadSeries, this.followKey, this.stacked = false});
@@ -155,6 +158,7 @@ class SeriesActions extends ConsumerWidget {
     final split = FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: GlassSplitButton(
       key: const ValueKey('series-continue'),
       twin: windowTwin(context),
+      height: _rowHeight,
       label: resume.label,
       semanticsLabel: resume.label.replaceAll(' · Ch ', ', chapter '),
       onPressed: resume.chapterKey == null ? null : commands.continueReading,
@@ -172,6 +176,7 @@ class SeriesActions extends ConsumerWidget {
       selected: f != null,
       loading: pending,
       role: GlassRole.pageControl,
+      minHeight: _rowHeight,
       twin: windowTwin(context),
       fullWidth: stacked,
       disabledReason: online ? null : 'Needs a connection',
@@ -180,6 +185,8 @@ class SeriesActions extends ConsumerWidget {
     final group = GlassGroup(
       key: const ValueKey('series-secondary-group'),
       twin: windowTwin(context),
+      extent: _rowHeight,
+      gap: 0,
       items: [
         if (f != null) GlassGroupItem(icon: GlassButtonIcon(GlassGlyph.star.regular, fill: GlassGlyph.star.fill), label: 'Favourite', toggle: f.isFavorite, onPressed: online ? commands.favorite : null),
         if (f != null) GlassGroupItem(icon: GlassButtonIcon(GlassGlyph.bellSimple.regular, fill: GlassGlyph.bellRinging.fill), label: 'Notifications', toggle: f.notify, onPressed: online ? commands.notify : null),

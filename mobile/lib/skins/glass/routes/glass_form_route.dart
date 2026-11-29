@@ -98,6 +98,7 @@ class _GlassFormPageState<T> extends ConsumerState<_GlassFormPage<T>> {
           centerTitle: page.centerTitle,
           leading: page.leading,
           trailing: page.trailing,
+          titleBuilder: page.titleBuilder,
           titleFocus: _title,
           status: status,
           onRetry: page.onRetry,

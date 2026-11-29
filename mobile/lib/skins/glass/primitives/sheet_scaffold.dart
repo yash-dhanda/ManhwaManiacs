@@ -114,6 +114,7 @@ class GlassSheetScaffold extends ConsumerWidget {
     this.titleFocus,
     this.leading,
     this.trailing,
+    this.titleBuilder,
     this.centerTitle = false,
     this.showGrabber = true,
     this.status = GlassSheetStatus.ready,
@@ -133,6 +134,10 @@ class GlassSheetScaffold extends ConsumerWidget {
 
   /// A control before the close button (the listen player's ⋯).
   final Widget? trailing;
+
+  /// Replaces what the title slot shows (the series sheet swaps "Series" for the series' own title once its big one has scrolled
+  /// away); gets the standard title widget to fall back on.
+  final Widget Function(BuildContext context, Widget title)? titleBuilder;
   final bool centerTitle;
   final bool showGrabber;
   final GlassSheetStatus status;
@@ -162,7 +167,7 @@ class GlassSheetScaffold extends ConsumerWidget {
           children: [
             if (leading != null) ...[leading!, const SizedBox(width: 8)],
             if (centerTitle && leading == null) SizedBox(width: hit),
-            Expanded(child: Align(alignment: centerTitle ? Alignment.center : Alignment.centerLeft, child: titleWidget)),
+            Expanded(child: Align(alignment: centerTitle ? Alignment.center : Alignment.centerLeft, child: titleBuilder == null ? titleWidget : titleBuilder!(context, titleWidget))),
             if (trailing != null) ...[trailing!, const SizedBox(width: 8)],
             GlassCloseButton(key: const ValueKey('glass-sheet-close'), onTap: onClose),
           ],
