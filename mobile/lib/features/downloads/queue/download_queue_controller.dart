@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert' show jsonEncode, utf8;
 
 import 'package:dio/dio.dart' show DioException;
 import 'package:flutter/foundation.dart'
@@ -58,6 +59,65 @@ enum DownloadQueuePauseReason {
   userPaused,
 }
 
+/// Live progress of ONE chapter in the batch in flight (see [DownloadQueueState.live]).
+class ChapterLiveProgress {
+  const ChapterLiveProgress({
+    required this.identity,
+    required this.rowId,
+    this.pagesDone = 0,
+    this.pageTotal = 0,
+    this.bytesDone = 0,
+    this.bytesPerSec = 0,
+    this.sampledBytes = 0,
+    this.basePages = 0,
+  });
+
+  final ChapterIdentity identity;
+  final int rowId;
+
+  /// Pages saved so far and the chapter's total; [pageTotal] is 0 until the manifest is known.
+  final int pagesDone;
+  final int pageTotal;
+
+  /// Bytes saved so far for this chapter this session.
+  final int bytesDone;
+
+  /// Smoothed speed, refreshed about once a second.
+  final double bytesPerSec;
+
+  /// [bytesDone] as of the last speed sample (the baseline the next sample diffs against).
+  final int sampledBytes;
+
+  /// Pages already on disk when this session started the chapter (a resumed chapter), so the size
+  /// estimate divides [bytesDone] by only the pages fetched this session.
+  final int basePages;
+
+  double? get fraction => pageTotal > 0 ? (pagesDone / pageTotal).clamp(0.0, 1.0) : null;
+
+  int? get estimatedTotalBytes =>
+      (pagesDone - basePages > 0 && pageTotal > 0) ? (bytesDone / (pagesDone - basePages) * (pageTotal - basePages)).round() : null;
+
+  ChapterLiveProgress copyWith({
+    int? pagesDone,
+    int? pageTotal,
+    int? bytesDone,
+    double? bytesPerSec,
+    int? sampledBytes,
+    int? basePages,
+  }) {
+    return ChapterLiveProgress(
+      identity: identity,
+      rowId: rowId,
+      pagesDone: pagesDone ?? this.pagesDone,
+      pageTotal: pageTotal ?? this.pageTotal,
+      bytesDone: bytesDone ?? this.bytesDone,
+      bytesPerSec: bytesPerSec ?? this.bytesPerSec,
+      sampledBytes: sampledBytes ?? this.sampledBytes,
+      basePages: basePages ?? this.basePages,
+    );
+  }
+}
+
 class DownloadQueueState {
   const DownloadQueueState({
     this.isDownloading = false,
@@ -69,6 +129,7 @@ class DownloadQueueState {
     this.queueRevision = 0,
     this.pacedUntil,
     this.heldReasons = const {},
+    this.live = const [],
   });
 
   /// Chapters the queue is leaving alone for now, with the line the Downloads screens show in place of "Waiting" (an early-access
@@ -78,6 +139,19 @@ class DownloadQueueState {
   /// When the 30 s cool-down after the bulk bucket refused a request ends; null when the queue is not being paced. Read by the
   /// Glass Queue tab's "Waiting n s: the server is pacing downloads" countdown.
   final DateTime? pacedUntil;
+
+  /// One entry per chapter in flight, in batch order; an entry goes the moment its chapter finishes,
+  /// fails or is cancelled, and the list is empty whenever the loop is paused, stopped or idle.
+  final List<ChapterLiveProgress> live;
+
+  /// Combined speed of every chapter in [live].
+  double get totalBytesPerSec {
+    var sum = 0.0;
+    for (final c in live) {
+      sum += c.bytesPerSec;
+    }
+    return sum;
+  }
 
   /// True only while a page fetch is actually in flight — distinct from
   /// "has queued work", which the Downloads screen reads straight from the
@@ -137,6 +211,7 @@ class DownloadQueueState {
     DateTime? pacedUntil,
     bool clearPacedUntil = false,
     Map<ChapterIdentity, String>? heldReasons,
+    List<ChapterLiveProgress>? live,
   }) {
     return DownloadQueueState(
       isDownloading: isDownloading ?? this.isDownloading,
@@ -149,6 +224,7 @@ class DownloadQueueState {
       queueRevision: queueRevision ?? this.queueRevision,
       pacedUntil: clearPacedUntil ? null : (pacedUntil ?? this.pacedUntil),
       heldReasons: heldReasons ?? this.heldReasons,
+      live: live ?? this.live,
     );
   }
 }
@@ -201,6 +277,11 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
   bool _loopRunning = false;
   bool _kickPending = false;
   Future<void>? _activeRun;
+
+  /// Mutable per-chapter progress of the batch in flight, keyed by row id, in batch order. Page
+  /// callbacks only mutate these (cheap); [_emitLive] publishes them to [state].
+  final Map<int, ChapterLiveProgress> _liveByRow = {};
+  Timer? _speedTimer;
 
   /// Row ids the user cancelled while the loop still owned their writes. See
   /// [cancelChapter] for why the deletion is deferred to the loop.
@@ -288,6 +369,9 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
 
   @override
   DownloadQueueState build() {
+    // The 1s speed sampler must not outlive the controller (a disposed
+    // container with a live periodic timer leaks and fails test teardown).
+    ref.onDispose(_stopSpeedTimer);
     // A pass with no store stops at `noScope`, and nothing else would ever
     // start the next one: on a cold launch the lifecycle gate's first kick
     // lands before sign-in has resolved, and switching back to a profile with
@@ -441,9 +525,12 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
   void pause() {
     if (_userPaused) return;
     _userPaused = true;
+    // Drop the tracker too, or the next speed tick would republish stale rows while paused.
+    _liveByRow.clear();
     state = state.copyWith(
       isDownloading: false,
       pauseReason: DownloadQueuePauseReason.userPaused,
+      live: const [],
     );
   }
 
@@ -509,9 +596,11 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
       unawaited(_kick());
     } else {
       if (_userPaused) return;
+      _liveByRow.clear();
       state = state.copyWith(
         isDownloading: false,
         pauseReason: DownloadQueuePauseReason.backgrounded,
+        live: const [],
       );
     }
   }
@@ -685,6 +774,7 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
           isDownloading: false,
           pauseReason: DownloadQueuePauseReason.userPaused,
           activeChapterCount: 0,
+          live: const [],
         );
         return;
       }
@@ -695,6 +785,7 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
           pauseReason: DownloadQueuePauseReason.backgrounded,
           clearCurrentChapter: true,
           activeChapterCount: 0,
+          live: const [],
         );
         return;
       }
@@ -706,6 +797,7 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
           pauseReason: DownloadQueuePauseReason.noScope,
           clearCurrentChapter: true,
           activeChapterCount: 0,
+          live: const [],
         );
         return;
       }
@@ -723,6 +815,7 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
           pagesDone: 0,
           pageTotal: 0,
           activeChapterCount: 0,
+          live: const [],
         );
         return;
       }
@@ -733,6 +826,7 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
           isDownloading: false,
           pauseReason: DownloadQueuePauseReason.freeSpaceFloor,
           activeChapterCount: 0,
+          live: const [],
         );
         return;
       }
@@ -743,6 +837,7 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
           isDownloading: false,
           pauseReason: DownloadQueuePauseReason.cap,
           activeChapterCount: 0,
+          live: const [],
         );
         return;
       }
@@ -764,6 +859,7 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
           pauseReason: DownloadQueuePauseReason.none,
           clearCurrentChapter: true,
           activeChapterCount: 0,
+          live: const [],
         );
         return;
       }
@@ -823,20 +919,33 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
         pagesDone: 0,
         pageTotal: lead.pageCount,
         activeChapterCount: batch.length,
+        live: _startLive(batch),
       );
+      _startSpeedTimer();
 
       // Every chapter is awaited even once one of them has decided to stop:
       // a sibling abandoned mid-write is how `saved_pages` rows outlive their
       // chapter. They each see the same pause/cancel flags at their next chunk
       // boundary and come back on their own.
-      final outcomes = await Future.wait([
-        for (final chapter in batch)
-          _downloadOneChapter(
-            store,
-            chapter,
-            reportsProgress: chapter.rowId == lead.rowId,
-          ),
-      ]);
+      final List<_ChapterOutcome> outcomes;
+      try {
+        outcomes = await Future.wait([
+          for (final chapter in batch)
+            _downloadOneChapter(
+              store,
+              chapter,
+              reportsProgress: chapter.rowId == lead.rowId,
+            ).whenComplete(() => _finishLive(chapter.rowId)),
+        ]);
+      } on Object {
+        // An escaped error must not leave frozen rows in the state.
+        _liveByRow.clear();
+        _emitLive();
+        rethrow;
+      } finally {
+        _stopSpeedTimer();
+        _liveByRow.clear();
+      }
       _inFlightRowIds.removeAll(batch.map((chapter) => chapter.rowId));
       for (final chapter in batch) {
         _inFlightMature.remove(chapter.rowId);
@@ -865,6 +974,7 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
           isDownloading: false,
           pauseReason: stop,
           activeChapterCount: 0,
+          live: const [],
         );
         return;
       }
@@ -1143,9 +1253,7 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
       chapterNumber: chapter.chapterNumber,
       title: chapter.title,
     );
-    if (reportsProgress) {
-      _reportPageProgress(done: 0, total: DownloadsStore.audioBlobCount);
-    }
+    _reportPageProgress(chapter.rowId, done: 0, total: DownloadsStore.audioBlobCount, lead: reportsProgress);
 
     try {
       await store.saveAudio(rowId: chapter.rowId, bytes: bytes);
@@ -1156,12 +1264,13 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
     } catch (error) {
       return _recordChapterFailure(store, chapter, 'Could not save the audio.');
     }
-    if (reportsProgress) {
-      _reportPageProgress(
-        done: DownloadsStore.audioBlobCount,
-        total: DownloadsStore.audioBlobCount,
-      );
-    }
+    _reportPageProgress(
+      chapter.rowId,
+      done: DownloadsStore.audioBlobCount,
+      total: DownloadsStore.audioBlobCount,
+      addBytes: bytes.length,
+      lead: reportsProgress,
+    );
 
     if (_cancelledRowIds.contains(chapter.rowId)) {
       return _ChapterOutcome.cancelled;
@@ -1206,17 +1315,22 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
       chapterNumber: novel.chapterNumber,
       title: novel.title,
     );
-    if (reportsProgress) _reportPageProgress(done: 0, total: 1);
+    _reportPageProgress(chapter.rowId, done: 0, total: 1, lead: reportsProgress);
 
+    var textBytes = 0;
     try {
+      final stored = novel.toStoredJson();
       await store.saveNovelText(
         rowId: chapter.rowId,
-        chapter: novel.toStoredJson(),
+        chapter: stored,
       );
+      try {
+        textBytes = utf8.encode(jsonEncode(stored)).length;
+      } catch (_) {}
     } catch (error) {
       return _recordChapterFailure(store, chapter, 'Could not save the text.');
     }
-    if (reportsProgress) _reportPageProgress(done: 1, total: 1);
+    _reportPageProgress(chapter.rowId, done: 1, total: 1, addBytes: textBytes, lead: reportsProgress);
 
     if (_cancelledRowIds.contains(chapter.rowId)) {
       return _ChapterOutcome.cancelled;
@@ -1528,7 +1642,7 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
     final missing = pages.where((p) => !already.contains(p.number)).toList();
     // A resumed chapter starts partway along the bar rather than at zero.
     var done = pages.length - missing.length;
-    if (reportsProgress) _reportPageProgress(done: done, total: pages.length);
+    _reportPageProgress(rowId, done: done, total: pages.length, lead: reportsProgress);
 
     for (var i = 0; i < missing.length; i += kPageFetchConcurrency) {
       final stop = await _pageStop(rowId);
@@ -1537,7 +1651,7 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
       final chunk = missing.skip(i).take(kPageFetchConcurrency);
       await Future.wait(
         chunk.map((page) async {
-          final saved = await _fetchOnePageWithRetry(
+          final savedBytes = await _fetchOnePageWithRetry(
             store,
             rowId,
             number: page.number,
@@ -1545,11 +1659,15 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
           );
           // Only a page actually on disk moves the bar — a page that
           // exhausted its retries must not read as progress.
-          if (saved) {
+          if (savedBytes > 0) {
             done++;
-            if (reportsProgress) {
-              _reportPageProgress(done: done, total: pages.length);
-            }
+            _reportPageProgress(
+              rowId,
+              done: done,
+              total: pages.length,
+              addBytes: savedBytes,
+              lead: reportsProgress,
+            );
           }
         }),
       );
@@ -1574,10 +1692,6 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
     if (await _isBelowFreeSpaceFloor()) return _ChapterOutcome.pausedFloor;
     if (await _isAtOrOverCap()) return _ChapterOutcome.pausedCap;
     return null;
-  }
-
-  void _reportPageProgress({required int done, required int total}) {
-    state = state.copyWith(pagesDone: done, pageTotal: total);
   }
 
   /// How long the server asked for quiet, when [error] is a 429 from a page fetch (the dio client maps it to an [ApiError]
@@ -1618,11 +1732,90 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
     }
   }
 
-  /// Returns whether the page ended up on disk.
+  /// Starts tracking [batch]; returns the initial `live` list for the state.
+  List<ChapterLiveProgress> _startLive(List<SavedChapter> batch) {
+    _liveByRow.clear();
+    for (final c in batch) {
+      _liveByRow[c.rowId] = ChapterLiveProgress(identity: c.identity, rowId: c.rowId, pageTotal: c.pageCount);
+    }
+    return _liveByRow.values.toList(growable: false);
+  }
+
+  void _emitLive() {
+    try {
+      state = state.copyWith(live: _liveByRow.values.toList(growable: false));
+    } catch (_) {
+      // Notifier disposed mid-run.
+    }
+  }
+
+  /// A chapter's own future completed (any outcome): it leaves `live` at once.
+  void _finishLive(int rowId) {
+    if (_liveByRow.remove(rowId) != null) _emitLive();
+  }
+
+  void _startSpeedTimer() {
+    _speedTimer?.cancel();
+    final watch = Stopwatch()..start();
+    var lastMs = 0;
+    _speedTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      final nowMs = watch.elapsedMilliseconds;
+      final secs = (nowMs - lastMs) / 1000.0;
+      lastMs = nowMs;
+      if (secs <= 0) return;
+      for (final entry in _liveByRow.entries.toList()) {
+        final c = entry.value;
+        final inst = (c.bytesDone - c.sampledBytes) / secs;
+        final smoothed = c.bytesPerSec == 0 ? inst : 0.5 * inst + 0.5 * c.bytesPerSec;
+        _liveByRow[entry.key] = c.copyWith(bytesPerSec: smoothed < 1 ? 0.0 : smoothed, sampledBytes: c.bytesDone);
+      }
+      _emitLive();
+    });
+  }
+
+  void _stopSpeedTimer() {
+    _speedTimer?.cancel();
+    _speedTimer = null;
+  }
+
+  /// Records [rowId]'s page counts and/or bytes. The lead also drives the legacy single-chapter
+  /// fields immediately; everyone else is published on the next speed tick (or right away when
+  /// the total first becomes known, so a bar never sits indeterminate for a second).
+  void _reportPageProgress(
+    int rowId, {
+    required int done,
+    required int total,
+    int addBytes = 0,
+    bool lead = false,
+  }) {
+    final c = _liveByRow[rowId];
+    var emitNow = false;
+    if (c != null) {
+      emitNow = c.pageTotal != total;
+      final first = c.bytesDone == 0 && addBytes == 0 && c.basePages == 0;
+      _liveByRow[rowId] = c.copyWith(
+        pagesDone: done,
+        pageTotal: total,
+        bytesDone: c.bytesDone + addBytes,
+        basePages: first ? done : null,
+      );
+    }
+    if (lead) {
+      state = state.copyWith(
+        pagesDone: done,
+        pageTotal: total,
+        live: c == null ? null : _liveByRow.values.toList(growable: false),
+      );
+    } else if (emitNow) {
+      _emitLive();
+    }
+  }
+
+  /// Returns the page's size in bytes once it is on disk, or 0 if it could not be saved.
   ///
   /// A 429 is the server saying "not yet", not a broken page: it waits what the server asked for (shared with every other
   /// page in flight, see [_rateLimitedUntil]) and the first one per page does not use up a try.
-  Future<bool> _fetchOnePageWithRetry(
+  Future<int> _fetchOnePageWithRetry(
     DownloadsStore store,
     int rowId, {
     required int number,
@@ -1631,7 +1824,7 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
     var freeRateLimitRetry = true;
     for (var attempt = 1; attempt <= kMaxPageRetries; attempt++) {
       try {
-        if (!await _waitOutRateLimit(rowId)) return false;
+        if (!await _waitOutRateLimit(rowId)) return 0;
         // Only the fetch is inside the gate. Holding a slot across the blob
         // write would let SQLite contention — the thing the write is already
         // serialised by — narrow the network ceiling as well.
@@ -1640,7 +1833,7 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
         );
         if (bytes.isEmpty) throw StateError('Empty page response');
         await store.savePage(rowId: rowId, pageNumber: number, bytes: bytes);
-        return true;
+        return bytes.length;
       } catch (error) {
         final limited = _rateLimitWait(error);
         if (limited != null) {
@@ -1650,16 +1843,16 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
             attempt--;
             continue;
           }
-          if (attempt >= kMaxPageRetries) return false;
+          if (attempt >= kMaxPageRetries) return 0;
           continue; // the wait happens at the top of the next try
         }
-        if (attempt >= kMaxPageRetries) return false; // leaves the page missing;
+        if (attempt >= kMaxPageRetries) return 0; // leaves the page missing;
         // markCompleteIfAllPagesPresent will correctly refuse to complete,
         // so the chapter is retried (not silently marked done) next pass.
         await Future<void>.delayed(kPageRetryBackoff);
       }
     }
-    return false;
+    return 0;
   }
 }
 

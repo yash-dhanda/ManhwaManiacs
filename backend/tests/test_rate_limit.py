@@ -198,6 +198,7 @@ def sources_client(client, monkeypatch):
 
     monkeypatch.setenv("MM_RATE_LIMIT_SOURCES", "2/minute")
     monkeypatch.setenv("MM_RATE_LIMIT_IMAGES", "2/minute")
+    monkeypatch.setenv("MM_RATE_LIMIT_PAGE_IMAGES", "2/minute")
     get_settings.cache_clear()
     client.app.dependency_overrides[get_browse_service] = _StubBrowse
     client.app.dependency_overrides[get_reader_service] = _StubReader
@@ -238,7 +239,7 @@ def test_expensive_source_routes_are_rate_limited(sources_client, path):
 def test_images_have_their_own_bucket_sized_for_a_chapter(sources_client, monkeypatch):
     """A chapter is one request per page. On the ``sources`` bucket, reading a
     long chapter ran past the limit by itself and the pages came back broken."""
-    monkeypatch.setenv("MM_RATE_LIMIT_IMAGES", "5/minute")
+    monkeypatch.setenv("MM_RATE_LIMIT_PAGE_IMAGES", "5/minute")
     get_settings.cache_clear()
     headers = {"CF-Connecting-IP": "203.0.113.201"}
     image = "/sources/mangadex/pages/p1/image"
@@ -256,10 +257,11 @@ def test_the_default_image_bucket_covers_a_long_chapter_with_the_next_one_saving
     from limits import parse_many
 
     get_settings.cache_clear()
-    (limit,) = parse_many(get_settings().rate_limit_images)
-    per_minute = limit.amount * 60 / limit.get_expiry()
-    # Two 120-page chapters inside a minute, with room for a second reader.
-    assert per_minute >= 480
+    for value in (get_settings().rate_limit_images, get_settings().rate_limit_page_images):
+        (limit,) = parse_many(value)
+        per_minute = limit.amount * 60 / limit.get_expiry()
+        # Two 120-page chapters inside a minute, with room for a second reader.
+        assert per_minute >= 480
 
 
 # --- the OCR upload carries a bucket ---------------------------------------
