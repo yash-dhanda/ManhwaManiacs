@@ -12,7 +12,16 @@ const int kFreeSpaceFloorBytes = 1536 * 1024 * 1024;
 /// [DownloadConcurrency]: two multiplying knobs is how a user arrives at a
 /// number neither of them looks like. Chapter parallelism is the one that is
 /// exposed; this one stays where the auth gate put it.
-const int kPageFetchConcurrency = 2;
+const int kPageFetchConcurrency = 6;
+
+// Raised 2 -> 6 (and kQueueRequestConcurrency 4 -> 12) for download speed.
+// Measured from the VPS: Asura's and Aurora's image CDNs are Cloudflare-cached
+// and answer an image in ~0.1-0.2 s, eight in parallel in 0.26 s, so the old
+// ceiling of four requests in flight (each paying a phone -> tunnel -> VPS ->
+// CDN round trip) was what capped throughput, not the sources. The page-image
+// route now has its own per-source bucket (`MM_RATE_LIMIT_PAGE_IMAGES`), so a
+// chapter no longer spends the browse budget. These two are global, not per
+// source: tuning one source separately needs the queue controller.
 
 /// The hard ceiling on requests the download queue has open against the
 /// user's server at once — manifests, novel text and page images together,
@@ -21,12 +30,12 @@ const int kPageFetchConcurrency = 2;
 /// This is the number that actually bounds the blast radius, and the reason
 /// [DownloadConcurrency] can be offered at all. Without it the real
 /// concurrency would be the product (3 chapters x [kPageFetchConcurrency] = 6
-/// and climbing with the setting); with it, the worst case is four whatever
-/// the user picks, so raising the setting overlaps dead time — manifest round
+/// and climbing with the setting); with it, the worst case is [kQueueRequestConcurrency]
+/// whatever the user picks, so raising the setting overlaps dead time — manifest round
 /// trips, retry backoffs, blob writes — rather than multiplying the request
 /// rate.
 ///
-/// Four, not more: `services/bulk_fetch.py` is the backend's own answer to
+/// Twelve (was four): `services/bulk_fetch.py` is the backend's own answer to
 /// "how much concurrent upstream work does this box want", and it sizes its
 /// pool at 4 by default with a hard `MAX_CONCURRENCY = 16` — "the box has
 /// 2 vCPU and these threads each hold an upstream socket". Page-image proxying
@@ -41,7 +50,7 @@ const int kPageFetchConcurrency = 2;
 /// is spaced upstream by the server no matter what this app does. Page bytes
 /// come from CDNs on a pooled client with no such spacing — which is precisely
 /// why they need a ceiling here.
-const int kQueueRequestConcurrency = 4;
+const int kQueueRequestConcurrency = 12;
 
 /// Consecutive manifest-fetch failures before a chapter is marked
 /// [DownloadChapterState.failed] rather than retried again on this pass.

@@ -179,7 +179,8 @@ void main() {
     expect(containers, hasLength(1));
     expect(fetcher.fetched, isNotEmpty, reason: 'the launch picked the stranded chapter up');
     expect(find.text('DOWNLOADING'), findsOneWidget);
-    expect(find.text('CH 12 · PAGE 0 OF 20'), findsOneWidget);
+    expect(find.byKey(const Key('live-downloads')), findsOneWidget);
+    expect(find.text('0 OF 20'), findsOneWidget);
     final firstLaunch = fetcher.fetched.length;
 
     // A restart: a fresh container, an empty controller, the same store on disk.
@@ -193,6 +194,11 @@ void main() {
     expect(find.text('DOWNLOADING'), findsOneWidget, reason: 'the Activity block shows it again');
 
     await tester.pumpWidget(const SizedBox());
+    // The queue samples download speed on a periodic timer; the host test fails on any timer
+    // still pending, so the controllers are told to stand down (the database handles are not).
+    for (final c in containers) {
+      c.dispose();
+    }
     await tester.pump(const Duration(seconds: 1));
     // The containers and database handles are left to the process: closing them under a queue
     // loop parked mid-fetch never returns in a host test. The temp tree is just dropped.

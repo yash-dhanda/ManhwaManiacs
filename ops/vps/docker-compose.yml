@@ -28,6 +28,22 @@ services:
       - MM_DB_PATH=/data/manhwamaniacs.db
       - MM_SETTINGS_PATH=/data/settings.json
       - MM_COOKIE_SECURE=true
+      # Asura Scans / Aurora Scans download-speed tuning. All optional: blank
+      # means "use the defaults" in backend/connectors/http/source_tuning.py
+      # (API_MIN_INTERVAL seconds, API_BURST, MAX_RETRIES, PAGE_CACHE_SECONDS,
+      # CHAPTER_CACHE_SECONDS) and core/config.py (page-image bucket). These are
+      # speed/politeness knobs, not credentials: neither site has an API key.
+      - MM_RATE_LIMIT_PAGE_IMAGES=${MM_RATE_LIMIT_PAGE_IMAGES:-}
+      - MM_ASURASCANS_API_MIN_INTERVAL=${MM_ASURASCANS_API_MIN_INTERVAL:-}
+      - MM_ASURASCANS_API_BURST=${MM_ASURASCANS_API_BURST:-}
+      - MM_ASURASCANS_MAX_RETRIES=${MM_ASURASCANS_MAX_RETRIES:-}
+      - MM_ASURASCANS_PAGE_CACHE_SECONDS=${MM_ASURASCANS_PAGE_CACHE_SECONDS:-}
+      - MM_ASURASCANS_CHAPTER_CACHE_SECONDS=${MM_ASURASCANS_CHAPTER_CACHE_SECONDS:-}
+      - MM_AURORASCANS_API_MIN_INTERVAL=${MM_AURORASCANS_API_MIN_INTERVAL:-}
+      - MM_AURORASCANS_API_BURST=${MM_AURORASCANS_API_BURST:-}
+      - MM_AURORASCANS_MAX_RETRIES=${MM_AURORASCANS_MAX_RETRIES:-}
+      - MM_AURORASCANS_PAGE_CACHE_SECONDS=${MM_AURORASCANS_PAGE_CACHE_SECONDS:-}
+      - MM_AURORASCANS_CHAPTER_CACHE_SECONDS=${MM_AURORASCANS_CHAPTER_CACHE_SECONDS:-}
       # OPEN, and deliberately so: the owner wants anyone who finds the site
       # to be able to sign up, and re-confirmed that on 2026-09-06 when an
       # audit flagged it. Do not "fix" this back to closed.

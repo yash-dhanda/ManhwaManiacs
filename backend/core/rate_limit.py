@@ -139,6 +139,51 @@ def sources_limit() -> str:
     return get_settings().rate_limit_sources
 
 
+def page_image_limit() -> str:
+    """Bucket for the page-image proxy -- see Settings.rate_limit_page_images."""
+    return get_settings().rate_limit_page_images
+
+
+def page_image_key(request: Request) -> str:
+    """Rate-limit key for page images: client IP *and* source.
+
+    One bucket per (caller, source), so downloading from one source leaves the
+    budget of every other source (and of browsing, which stays on the
+    ``sources`` bucket) untouched.
+    """
+    source_id = _normalize_source_id(request.path_params.get("source_id", ""))
+    if not _is_registered_source(source_id):
+        # A client must not mint a fresh bucket per made-up source id: every
+        # unregistered spelling shares one "unknown" bucket for that IP.
+        source_id = UNKNOWN_SOURCE_BUCKET
+    return f"{client_ip(request)}|{source_id}"
+
+
+UNKNOWN_SOURCE_BUCKET = "unknown"
+
+
+def _normalize_source_id(raw: object) -> str:
+    """Lowercase, strip and percent-decode (repeatedly, so ``%2561`` cannot
+    sneak an alias past a single decode) a path-supplied source id."""
+    from urllib.parse import unquote
+
+    value = str(raw)
+    for _ in range(3):
+        decoded = unquote(value)
+        if decoded == value:
+            break
+        value = decoded
+    return value.strip().lower()
+
+
+def _is_registered_source(source_id: str) -> bool:
+    if not source_id:
+        return False
+    from connectors.registry import _REGISTRY
+
+    return source_id in _REGISTRY
+
+
 def bulk_limit() -> str:
     """Limit for the bulk *window* endpoints (POST /reader/chapters/manifest,
     POST /novels/chapters).

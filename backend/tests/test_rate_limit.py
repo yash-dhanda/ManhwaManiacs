@@ -197,6 +197,7 @@ def sources_client(client, monkeypatch):
     from services.reader_service import get_reader_service
 
     monkeypatch.setenv("MM_RATE_LIMIT_SOURCES", "2/minute")
+    monkeypatch.setenv("MM_RATE_LIMIT_PAGE_IMAGES", "2/minute")
     get_settings.cache_clear()
     client.app.dependency_overrides[get_browse_service] = _StubBrowse
     client.app.dependency_overrides[get_reader_service] = _StubReader

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from connectors.aurorascans.mappers import (
@@ -22,6 +23,7 @@ from connectors.base import SourceConnector
 from connectors.http.cache import TTLCache
 from connectors.http.client import ConnectorHttpError
 from connectors.http.ddg_client import DdgSyncHttpClient
+from connectors.http.source_tuning import tuning_for
 from connectors.models import BrowseMode, Chapter, Page, PaginatedSeriesList, Series
 
 logger = logging.getLogger(__name__)
@@ -46,10 +48,25 @@ class AuroraScansConnector(SourceConnector):
     SUPPORTS_IMPORT = False
 
     def __init__(self) -> None:
-        self._http = DdgSyncHttpClient(API_BASE, headers=API_HEADERS)
-        self._series_cache: TTLCache[Series] = TTLCache(ttl_seconds=300.0)
-        self._chapter_list_cache: TTLCache[list[Chapter]] = TTLCache(ttl_seconds=180.0)
-        self._page_cache: TTLCache[list[Page]] = TTLCache(ttl_seconds=600.0)
+        # The API advertises 60 requests per 30 s (X-RateLimit-*); the numbers
+        # that keep us under it live in connectors/http/source_tuning.py (and
+        # MM_AURORASCANS_* env overrides). The client also reads the headers
+        # and parks itself when the window is nearly spent.
+        tuning = tuning_for(self.SOURCE_TYPE)
+        self._http = DdgSyncHttpClient(
+            API_BASE,
+            headers=API_HEADERS,
+            min_interval=tuning.api_min_interval,
+            burst=tuning.api_burst,
+            max_retries=tuning.max_retries,
+        )
+        self._series_cache: TTLCache[Series] = TTLCache(ttl_seconds=tuning.chapter_cache_seconds)
+        self._chapter_list_cache: TTLCache[list[Chapter]] = TTLCache(
+            ttl_seconds=tuning.chapter_cache_seconds
+        )
+        # Image URLs are static CDN links, so a long TTL is safe, and it keeps
+        # a long download from re-asking the (rate-limited) API per page.
+        self._page_cache: TTLCache[list[Page]] = TTLCache(ttl_seconds=tuning.page_cache_seconds)
         self._genre_cache: TTLCache[list[BrowseMode]] = TTLCache(ttl_seconds=3600.0)
 
     @property
@@ -193,29 +210,57 @@ class AuroraScansConnector(SourceConnector):
 
     def get_chapters(self, series_id: str) -> list[Chapter]:
         slug = self._normalize_series_slug(series_id)
-        return self._chapter_list_cache.get_or_set(slug, lambda: self._fetch_chapters(slug))
+        return self._chapter_list_cache.get_or_fetch(slug, lambda: self._fetch_chapters(slug))
+
+    def _fetch_chapter_list_page(self, series_slug: str, page: int) -> dict[str, Any] | None:
+        try:
+            payload = self._http.get_json(
+                f"/series/{series_slug}/chapters",
+                params={"page": page, "perPage": 100, "sort": "desc"},
+            )
+        except ConnectorHttpError:
+            return None
+        return payload if isinstance(payload, dict) else None
 
     def _fetch_chapters(self, series_slug: str) -> list[Chapter]:
         chapters: list[Chapter] = []
-        page = 1
-        total_pages = 1
-        while page <= total_pages:
-            try:
-                payload = self._http.get_json(
-                    f"/series/{series_slug}/chapters",
-                    params={"page": page, "perPage": 100, "sort": "desc"},
-                )
-            except ConnectorHttpError:
-                break
-            if not isinstance(payload, dict):
-                break
-            total_pages = int(payload.get("totalPages") or page)
+
+        def absorb(payload: dict[str, Any]) -> None:
             for entry in payload.get("data") or []:
                 if isinstance(entry, dict):
                     chapter = chapter_item_to_chapter(entry, series_slug=series_slug)
                     if chapter is not None:
                         chapters.append(chapter)
-            page += 1
+
+        first = self._fetch_chapter_list_page(series_slug, 1)
+        if first is None:
+            return []
+        if first is not None:
+            absorb(first)
+            total_pages = int(first.get("totalPages") or 1)
+            # Pages 2..N used to be fetched one after another (a 500-chapter
+            # series is 5 round trips in a row). Once page 1 has said how many
+            # there are, the rest are independent; the client's token bucket
+            # and rate-limit cooldown still bound how fast they go out.
+            if total_pages > 1:
+                rest = range(2, total_pages + 1)
+                with ThreadPoolExecutor(max_workers=min(4, len(rest))) as pool:
+                    payloads = list(
+                        pool.map(
+                            lambda number: self._fetch_chapter_list_page(series_slug, number),
+                            rest,
+                        )
+                    )
+                # One failed page means a list with a hole in it. Return
+                # nothing (get_or_fetch does not cache an empty list) rather
+                # than hand the reader a truncated chapter list.
+                if any(payload is None for payload in payloads):
+                    logger.warning(
+                        "Aurora Scans chapter list for %r incomplete; discarding", series_slug
+                    )
+                    return []
+                for payload in payloads:
+                    absorb(payload)
         # API returns chapters newest-first (sort=desc); the reader and
         # prev/next navigation (BrowseService.get_reader_chapter) require
         # ascending order, so normalize before returning.
@@ -223,7 +268,12 @@ class AuroraScansConnector(SourceConnector):
         return chapters
 
     def get_chapter_pages(self, chapter_id: str) -> list[Page]:
-        return self._page_cache.get_or_set(chapter_id, lambda: self._fetch_chapter_pages(chapter_id))
+        # Single flight, and a failed fetch (``[]``) is NOT cached: it used to
+        # be, so one 429 on the manifest call pinned "no pages" for the whole
+        # TTL and the queue's retry was served the same failure.
+        return self._page_cache.get_or_fetch(
+            chapter_id, lambda: self._fetch_chapter_pages(chapter_id)
+        )
 
     def _fetch_chapter_pages(self, chapter_id: str) -> list[Page]:
         parsed = parse_chapter_id(chapter_id)

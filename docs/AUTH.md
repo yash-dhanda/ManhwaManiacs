@@ -118,7 +118,8 @@ details}` envelope with a `Retry-After` header. Buckets (all env-configurable):
 | auth | `POST /auth/login` | `MM_RATE_LIMIT_AUTH` | `10/minute` |
 | register | `POST /auth/register` — its own tighter bucket, the invite-code brute-force surface | `MM_RATE_LIMIT_REGISTER` | `5/minute;30/hour` |
 | bootstrap-status | `GET /auth/bootstrap-status` — unauthenticated, announces exactly when the bootstrap window is open | `MM_RATE_LIMIT_BOOTSTRAP_STATUS` | `30/minute;240/hour` |
-| sources | `GET /sources/{id}/series` (browse/search), cover + page image proxies | `MM_RATE_LIMIT_SOURCES` | `60/minute` |
+| sources | `GET /sources/{id}/series` (browse/search), cover proxy | `MM_RATE_LIMIT_SOURCES` | `60/minute` |
+| page images | `GET /sources/{id}/pages/{page}/image` — keyed per (IP, source) | `MM_RATE_LIMIT_PAGE_IMAGES` | `1500/minute` |
 | import | `POST /backup/import` (backing key is legacy-named `rate_limit_import`) | `MM_RATE_LIMIT_IMPORT` | `5/minute` |
 
 Set `MM_RATE_LIMIT_ENABLED=false` to disable limiting entirely (e.g. for load
@@ -144,7 +145,8 @@ brute-force/abuse backstop, not a precise cluster-wide quota.
 | `MM_RATE_LIMIT_AUTH` | `10/minute` | Login bucket. |
 | `MM_RATE_LIMIT_REGISTER` | `5/minute;30/hour` | Register bucket. |
 | `MM_RATE_LIMIT_BOOTSTRAP_STATUS` | `30/minute;240/hour` | Bootstrap-status polling bucket. |
-| `MM_RATE_LIMIT_SOURCES` | `60/minute` | Source browse/search/image bucket. |
+| `MM_RATE_LIMIT_SOURCES` | `60/minute` | Source browse/search/cover bucket. |
+| `MM_RATE_LIMIT_PAGE_IMAGES` | `1500/minute` | Page-image proxy bucket, counted per client IP and source (so one chapter download cannot starve browsing). |
 | `MM_RATE_LIMIT_IMPORT` | `5/minute` | Backup-restore-upload bucket. |
 
 ### Deploy paths & CORS (pre-existing)

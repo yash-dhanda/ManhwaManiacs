@@ -30,6 +30,7 @@ import 'package:manhwamaniacs/skins/cinematic/navigation.dart';
 import 'package:manhwamaniacs/skins/cinematic/parts/chapter_reaction_folio.dart';
 import 'package:manhwamaniacs/skins/cinematic/parts/quick_look_builders.dart' show savedPageOf;
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_segmented_control.dart';
+import 'package:manhwamaniacs/skins/cinematic/screens/downloads/live_downloads.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/feature/downloads/run_feedback.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/feature/downloads/run_summary_line.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/feature/downloads/series_download_card.dart';
@@ -553,6 +554,22 @@ class _ChaptersPanelState extends ConsumerState<ChaptersPanel> {
                       alreadySaved: _runAlreadySaved,
                       onDismiss: () => setState(() => _run = {}),
                       onManage: () => context.go(ScreenId.downloads.path),
+                    ),
+                    // One live row per chapter of this series that is downloading right now.
+                    LiveDownloads(
+                      series: d.identity,
+                      showSeries: false,
+                      labelOf: (id) {
+                        for (final ch in d.chapters) {
+                          if (ch.id != id.chapterKey) continue;
+                          final n = ch.number;
+                          final chapter = n != null
+                              ? 'CH ${n == n.roundToDouble() ? n.toInt() : n}'
+                              : (ch.title.isEmpty ? 'CH ${ch.id}' : ch.title.toUpperCase());
+                          return (series: null, chapter: chapter);
+                        }
+                        return null;
+                      },
                     ),
                   ],
                 ),

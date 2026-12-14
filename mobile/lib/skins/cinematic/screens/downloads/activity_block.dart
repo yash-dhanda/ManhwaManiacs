@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:manhwamaniacs/features/downloads/models/chapter_identity.dart';
 import 'package:manhwamaniacs/features/downloads/models/downloaded_series_group.dart';
 import 'package:manhwamaniacs/features/downloads/models/saved_chapter.dart';
 import 'package:manhwamaniacs/features/downloads/providers/active_download_queue_provider.dart';
@@ -14,6 +15,7 @@ import 'package:manhwamaniacs/skins/cinematic/primitives/cine_button.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_confirm_dialog.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_progress.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/downloads/downloads_copy.dart';
+import 'package:manhwamaniacs/skins/cinematic/screens/downloads/live_downloads.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/downloads/queue_rows.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/downloads/storage_meter.dart' show deviceNounOf;
 import 'package:manhwamaniacs/skins/cinematic/tokens.g.dart';
@@ -73,6 +75,11 @@ class _ActivityBlockState extends ConsumerState<ActivityBlock> {
       QueueHeadline.waiting => 'WAITING TO START',
       QueueHeadline.paused => 'PAUSED',
     };
+    final liveIds = <ChapterIdentity>{for (final p in state.live) p.identity};
+    final hasLive = liveIds.isNotEmpty;
+    final byId = <ChapterIdentity, SavedChapter>{for (final r in queue) r.identity: r};
+    // A chapter with a live row above is not repeated in the expanded queue.
+    final queueRest = hasLive ? [for (final r in queue) if (!liveIds.contains(r.identity)) r] : queue;
     final userPaused = s.pauseReason == DownloadQueuePauseReason.userPaused;
     final pausedNow = s.headline == QueueHeadline.paused;
 
@@ -84,7 +91,21 @@ class _ActivityBlockState extends ConsumerState<ActivityBlock> {
         children: [
           CineRoleText(kicker, c.typeKicker, color: c.colorInk60),
           SizedBox(height: c.space2),
-          if (cur != null) ...[
+          if (cur != null && hasLive) ...[
+            LiveDownloads(
+              labelOf: (id) {
+                final r = byId[id];
+                return r == null ? null : (series: r.seriesTitle ?? r.seriesKey, chapter: chapterLabelOf(r));
+              },
+              onRemove: (id) => unawaited(_q.cancelChapter(id)),
+            ),
+            if (s.seriesTotal > 0) ...[
+              SizedBox(height: c.space1),
+              CineRoleText('${s.seriesSaved} of ${s.seriesTotal} saved in ${cur.seriesTitle}', c.typeCaption, color: c.colorInk60),
+              SizedBox(height: c.space1),
+              CineRuleProgress(value: s.seriesSaved / s.seriesTotal, semanticLabel: 'This series'),
+            ],
+          ] else if (cur != null) ...[
             CineRoleText(cur.seriesTitle, c.typeTitle, maxLines: 2, overflow: TextOverflow.ellipsis),
             SizedBox(height: c.space1),
             CineRoleText(
@@ -103,14 +124,6 @@ class _ActivityBlockState extends ConsumerState<ActivityBlock> {
               CineRuleProgress(value: cur.pageDone / cur.pageTotal, semanticLabel: 'This chapter')
             else if (s.headline == QueueHeadline.downloading)
               const CineIndeterminateRule(),
-            if (s.alongside > 0) ...[
-              SizedBox(height: c.space2),
-              CineRoleText(
-                '${s.alongside} more ${s.alongside == 1 ? 'chapter' : 'chapters'} downloading alongside',
-                c.typeCaption,
-                color: c.colorInk60,
-              ),
-            ],
             if (s.seriesTotal > 0) ...[
               SizedBox(height: c.space3),
               CineRoleText('${s.seriesSaved} of ${s.seriesTotal} saved in this series', c.typeCaption, color: c.colorInk60),
@@ -171,7 +184,7 @@ class _ActivityBlockState extends ConsumerState<ActivityBlock> {
           if (_open) ...[
             SizedBox(height: c.space2),
             QueueRows(
-              rows: queue,
+              rows: queueRest,
               paused: pausedNow,
               onRetry: (r) => unawaited(_q.retryChapter(r.identity)),
               onRemove: (r) => unawaited(_q.cancelChapter(r.identity)),
