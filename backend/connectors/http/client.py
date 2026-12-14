@@ -13,6 +13,7 @@ from typing import Any
 import httpx
 
 from connectors.http import egress
+from connectors.http.pacing import Cooldown, retry_after_seconds
 from connectors.http.redirect_policy import (
     allowed_redirect_hosts,
     redirect_rejection_reason,
@@ -216,6 +217,10 @@ class SyncConnectorHttpClient:
         self._tokens = float(self._burst)
         self._token_clock = time.monotonic()
         self._rate_lock = threading.Lock()
+        self._seen_cooldown_epoch = 0
+        # Shared by every thread using this client: a 429 on one parks all of
+        # them (see connectors/http/pacing.py), not just the unlucky caller.
+        self._cooldown = Cooldown()
         request_headers = {
             "User-Agent": user_agent,
             "Accept": "application/json",
@@ -270,39 +275,52 @@ class SyncConnectorHttpClient:
         together and then refills at exactly the same long-run rate, so the
         politeness budget the interval encodes is unchanged.
         """
+        self._cooldown.wait()
         if self._min_interval <= 0:
             return
         while True:
+            # Re-checked every pass: a thread that slept for its token must
+            # not send into a cooldown another thread started meanwhile.
+            self._cooldown.wait()
             with self._rate_lock:
                 now = time.monotonic()
+                epoch = self._cooldown.epoch
+                if epoch != self._seen_cooldown_epoch:
+                    # A cooldown happened since we last looked: drain the
+                    # bucket so its end does not release a full burst at once.
+                    self._seen_cooldown_epoch = epoch
+                    self._tokens = 0.0
+                    self._token_clock = now
                 # Refill: one token per min_interval, capped at the burst size.
                 self._tokens = min(
                     float(self._burst),
                     self._tokens + (now - self._token_clock) / self._min_interval,
                 )
                 self._token_clock = now
-                if self._tokens >= 1.0:
+                if self._cooldown.remaining() > 0:
+                    wait = 0.0
+                elif self._tokens >= 1.0:
                     self._tokens -= 1.0
                     return
-                wait = (1.0 - self._tokens) * self._min_interval
+                else:
+                    wait = (1.0 - self._tokens) * self._min_interval
             # Slept OUTSIDE the lock, so waiting threads do not serialize on
             # each other's sleeps the way the old gap-based limiter did.
-            time.sleep(wait)
+            if wait > 0:
+                time.sleep(wait)
 
     def _retry_sleep(self, attempt: int, response: httpx.Response | None = None) -> None:
         if response is not None and response.status_code == 429:
-            retry_after = response.headers.get("Retry-After")
-            if retry_after:
-                try:
-                    # Clamped: an origin is free to ask for an hour, and a
-                    # request thread parked that long is a hang, not a retry.
-                    time.sleep(
-                        min(MAX_RETRY_AFTER_SECONDS, max(float(retry_after), 1.0))
-                    )
-                    return
-                except ValueError:
-                    pass
-            time.sleep(min(MAX_RETRY_AFTER_SECONDS, 1.5 * (2**attempt)))
+            delay = min(MAX_RETRY_AFTER_SECONDS, 1.5 * (2**attempt))
+            asked = retry_after_seconds(response.headers)
+            if asked is not None:
+                # Clamped: an origin is free to ask for an hour, and a
+                # request thread parked that long is a hang, not a retry.
+                delay = min(MAX_RETRY_AFTER_SECONDS, max(asked, 1.0))
+            # Every other thread of this client waits it out too, so a batch
+            # of workers does not each retry on its own clock and re-trip it.
+            self._cooldown.start(delay)
+            time.sleep(delay)
             return
         time.sleep(0.5 * (2**attempt))
 
@@ -321,6 +339,12 @@ class SyncConnectorHttpClient:
                 if response.status_code in RETRYABLE_STATUS:
                     if attempt + 1 < self._max_retries:
                         self._retry_sleep(attempt, response)
+                    elif response.status_code == 429:
+                        # Out of attempts, but the next caller still must not
+                        # walk straight back into the limiter.
+                        self._cooldown.start(
+                            min(MAX_RETRY_AFTER_SECONDS, retry_after_seconds(response.headers) or 5.0)
+                        )
                     raise ConnectorHttpError(
                         f"Retryable HTTP {response.status_code}",
                         status_code=response.status_code,
@@ -360,6 +384,12 @@ class SyncConnectorHttpClient:
                 if response.status_code in RETRYABLE_STATUS:
                     if attempt + 1 < self._max_retries:
                         self._retry_sleep(attempt, response)
+                    elif response.status_code == 429:
+                        # Out of attempts, but the next caller still must not
+                        # walk straight back into the limiter.
+                        self._cooldown.start(
+                            min(MAX_RETRY_AFTER_SECONDS, retry_after_seconds(response.headers) or 5.0)
+                        )
                     raise ConnectorHttpError(
                         f"Retryable HTTP {response.status_code}",
                         status_code=response.status_code,
