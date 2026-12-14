@@ -42,7 +42,7 @@ class NovelShelf extends ConsumerWidget {
                               Text(s.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Literata', fontSize: 17, color: gt.colorLabel1)),
                               GlassLabel([if (s.author != null) 'by ${s.author}', if (s.chapterCount > 0) '${s.chapterCount} chapters', if (s.status != null) s.status!].join(' · '), role: gt.typeFootnote, color: gt.colorLabel2),
                               if ((s.description ?? '').isNotEmpty) GlassLabel(s.description!, role: gt.typeFootnote, color: gt.colorLabel2, maxLines: 2),
-                              if (s.genres.isNotEmpty) GlassLabel(s.genres.take(3).join(' · '), role: gt.typeCaption1, upper: true, color: gt.colorLabel3),
+                              if (s.genres.isNotEmpty) GlassLabel(s.genres.take(3).join(' · '), role: gt.typeCaption1, color: gt.colorLabel3),
                             ],
                           ),
                         ),

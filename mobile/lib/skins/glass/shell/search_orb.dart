@@ -15,6 +15,7 @@ import 'package:manhwamaniacs/skins/glass/icons/glass_icon.dart';
 import 'package:manhwamaniacs/skins/glass/icons/icon_roles.g.dart';
 import 'package:manhwamaniacs/skins/glass/physics/glass_physics.dart';
 import 'package:manhwamaniacs/skins/glass/primitives/common.dart';
+import 'package:manhwamaniacs/skins/glass/primitives/list/row_shell.dart' show glassRowStacks;
 import 'package:manhwamaniacs/skins/glass/primitives/press.dart';
 import 'package:manhwamaniacs/skins/glass/primitives/search_field.dart';
 import 'package:manhwamaniacs/skins/glass/screens/search/search_page.dart';
@@ -31,17 +32,23 @@ final glassDiscoverBodyProvider = StateProvider<Widget Function(BuildContext con
 /// True from the moment `/search` starts opening until it starts closing: the shell sinks the dock under it.
 final glassSearchOpenProvider = StateProvider<bool>((ref) => false);
 
-/// The 50 px search orb's content (its glass is a shape of the dock's group). A tap records where the orb is, so the
-/// field grows out of it, then opens `/search`.
+/// The search control's content (its glass is the dock's own): the segment at the dock's end, or the 50 px circle the minimised
+/// dock shows. A tap records where it is, so the field grows out of it, then opens `/search`.
 class GlassSearchOrbBody extends ConsumerWidget {
-  const GlassSearchOrbBody({super.key, required this.onTap});
+  const GlassSearchOrbBody({super.key, required this.onTap, this.segment = false, this.lit = false});
   final VoidCallback onTap;
+
+  /// The dock's search segment: the glyph over its label, like a tab, instead of a lone glyph in a circle.
+  final bool segment;
+
+  /// The droplet is being dragged into the segment: the glyph takes the active colour.
+  final bool lit;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => GlassPressable(
         material: GlassMaterial.content,
-        sink: 0.92,
-        shape: const GlassShape.circle(),
+        sink: segment ? 0.96 : 0.92,
+        shape: segment ? const GlassShape.capsule() : const GlassShape.circle(),
         minHit: false,
         onTap: () {
           ref.read(glassSearchOriginProvider.notifier).state = globalRectOf(context);
@@ -49,7 +56,19 @@ class GlassSearchOrbBody extends ConsumerWidget {
         },
         semanticsLabel: 'Search',
         tooltip: 'Search',
-        builder: (context, info) => const Center(child: GlassIcon(GlassIconRole.search)),
+        builder: (context, info) {
+          final icon = GlassIcon(GlassIconRole.search, pressed: info.states.pressed, color: lit ? gt.colorIris400 : gt.colorOnGlass);
+          // Like the tabs, the label moves to semantics from text scale 1.6.
+          if (!segment || glassRowStacks(context, 0)) return Center(child: icon);
+          return Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              SizedBox(width: 24, height: 24, child: Center(child: icon)),
+              const SizedBox(height: 2),
+              Text('Search', maxLines: 1, textScaler: TextScaler.noScaling, style: roleStyle(context, gt.typeTabLabel, onGlass: true, wght: 600, maxScale: kDockLabelMaxScale).copyWith(color: gt.colorOnGlass)),
+            ],
+          );
+        },
       );
 }
 

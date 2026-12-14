@@ -66,7 +66,7 @@ class _HomePosterCardState extends ConsumerState<HomePosterCard> {
 
     final poster = GlassPoster(
       key: _box,
-      cover: HomeHero(sourceId: p.sourceId, seriesKey: p.seriesKey, child: HomeCoverImage(url: p.coverUrl, width: widget.width)),
+      cover: HomeHero(sourceId: p.sourceId, seriesKey: p.seriesKey, child: HomeCoverImage(url: p.coverUrl, width: widget.width, name: p.title)),
       title: p.title,
       width: widget.width,
       lMax: p.palette?.lMax ?? 0.5,

@@ -61,6 +61,35 @@ void main() {
       expect(rig.container.read(glassDockMinimisedProvider), isFalse);
     });
 
+    testWidgets('search is the dock\'s last segment, not a glass shape of its own: it sits inside the dock after the four tabs', (t) async {
+      final rig = await pumpGlassShell(t);
+      final search = find.byType(GlassSearchOrbBody);
+      expect(search, findsOneWidget);
+      final you = t.getRect(dockTab('You'));
+      final s = t.getRect(search);
+      expect(s.left, greaterThanOrEqualTo(you.right - 1));
+      expect(s.right, lessThanOrEqualTo(390 - 21 + 1)); // the dock's own inset: no 50 px orb beyond it
+      expect(s.center.dy, closeTo(you.center.dy, 1));
+      expect(s.height, 64);
+      expect(find.text('Search'), findsOneWidget); // glyph over its label, like a tab
+      // One glass shape for the dock, none for search.
+      final dock = rig.container.read(glassRegistryProvider).entries.where((e) => e.label == 'GlassDock').single;
+      expect(dock.shapes, 1);
+    });
+
+    testWidgets('minimised, search is the 50 px circle on the right again, and tapping it opens search', (t) async {
+      final rig = await pumpGlassShell(t, start: _demo);
+      await t.dragFrom(const Offset(200, 640), const Offset(0, -60));
+      await _settle(t);
+      expect(rig.container.read(glassDockMinimisedProvider), isTrue);
+      final search = find.byType(GlassSearchOrbBody);
+      expect(search, findsOneWidget);
+      expect(t.getSize(search), const Size(50, 50));
+      await t.tap(search);
+      await _settle(t, 900);
+      expect(rig.at, startsWith('/search'));
+    });
+
     testWidgets('never minimises while a screen reader is on', (t) async {
       final rig = await pumpGlassShell(t, start: _demo);
       rig.container.read(glassAssistiveProvider.notifier).state = true;

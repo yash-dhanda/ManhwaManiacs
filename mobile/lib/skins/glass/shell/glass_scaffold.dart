@@ -11,7 +11,6 @@ import 'package:manhwamaniacs/skins/glass/primitives/glass_button.dart'
     show GlassButtonIcon;
 import 'package:manhwamaniacs/skins/glass/primitives/glyphs.dart';
 import 'package:manhwamaniacs/skins/glass/primitives/menu.dart';
-import 'package:manhwamaniacs/skins/glass/primitives/overlay_queue.dart';
 import 'package:manhwamaniacs/skins/glass/primitives/scroll_edge.dart';
 import 'package:manhwamaniacs/skins/glass/routes/route_meta.dart';
 import 'package:manhwamaniacs/skins/glass/shell/insets.dart';
@@ -151,8 +150,6 @@ class _GlassScaffoldState extends ConsumerState<GlassScaffold> {
     final phone = frame == GlassFrameKind.phone;
     final safe = MediaQuery.paddingOf(context);
     final insets = GlassInsets.watch(context, ref);
-    final toast = ref.watch(glassToastShowingProvider);
-    final accessory = ref.watch(glassAccessoryVisibleProvider);
     final margin = GlassFrame.screenMargin(context);
     final offline = ref.watch(glassOfflineProvider);
     final actions = _actions(phone);
@@ -183,10 +180,8 @@ class _GlassScaffoldState extends ConsumerState<GlassScaffold> {
       content = GlassAmbientScope(spec: widget.ambient!, child: content);
     }
 
-    final top =
-        GlassInsets.topPlateau(frame: frame, safeTop: safe.top, toast: toast);
-    final bottom = GlassInsets.bottomPlateau(
-        frame: frame, safeBottom: safe.bottom, accessory: accessory,);
+    final top = GlassInsets.topPlateau(frame: frame, safeTop: safe.top);
+    final bottom = GlassInsets.bottomPlateau(frame: frame, safeBottom: safe.bottom);
 
     return Material(
       type: MaterialType.transparency,

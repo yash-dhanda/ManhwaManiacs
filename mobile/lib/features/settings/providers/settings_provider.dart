@@ -8,6 +8,7 @@ import 'package:manhwamaniacs/features/circle/providers/circle_providers.dart';
 import 'package:manhwamaniacs/features/collections/providers/collection_detail_provider.dart';
 import 'package:manhwamaniacs/features/collections/providers/collections_provider.dart';
 import 'package:manhwamaniacs/features/collections/providers/shared_collections_provider.dart';
+import 'package:manhwamaniacs/features/discover_for_me/providers/deck_controller.dart';
 import 'package:manhwamaniacs/features/downloads/providers/active_download_queue_provider.dart';
 import 'package:manhwamaniacs/features/downloads/providers/downloaded_series_provider.dart';
 import 'package:manhwamaniacs/features/downloads/providers/series_download_status_provider.dart';
@@ -103,6 +104,8 @@ const Set<String> kMatureGatedBackendServices = {
   'bookmark_service',
   'browse_service',
   'circle_service',
+  // `GET /discover/feed`: the Discover for me deck, filtered per (profile, gate).
+  'discover_feed',
   'followed_series_service',
   // `GET /home`: Tonight's feed, composed per (profile, gate, content kind).
   'home_service',
@@ -196,6 +199,9 @@ final List<void Function(Ref ref)> matureScopedInvalidators = [
   // the gate leaves adult titles on screen until the next submit — and the
   // next submit is a paid request nobody is obliged to make.
   (ref) => ref.invalidate(suggestionsProvider),
+  // The Discover for me deck (discover_feed): the cards already dealt were chosen under the gate that was
+  // open then, so a gate change deals a fresh stack instead of leaving adult covers on screen.
+  (ref) => ref.invalidate(deckControllerProvider),
   // Downloads + narration saves are filtered by the gate on read (mobile-downloads). They watch
   // the gate through this controller, so `ref.invalidate` would be a circular dependency:
   // go through the container.

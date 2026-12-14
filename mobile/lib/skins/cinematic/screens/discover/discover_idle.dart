@@ -19,6 +19,7 @@ import 'package:manhwamaniacs/skins/cinematic/primitives/typed_text.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/discover/cine_kit.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/discover/cine_poster.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/discover/genre_sheet.dart';
+import 'package:manhwamaniacs/skins/cinematic/screens/discover_for_me/entry_block.dart';
 import 'package:manhwamaniacs/skins/cinematic/tokens.g.dart';
 import 'package:manhwamaniacs/skins/contract.g.dart';
 
@@ -73,6 +74,11 @@ class _DiscoverIdleState extends ConsumerState<DiscoverIdle> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: CineSpace.s4),
+          child: CineDiscoverForMeEntry(),
+        ),
+        sectionEnd,
         if (widget.recent.isNotEmpty) ...[
           const SectionHead(null, 'Recent'),
           Padding(

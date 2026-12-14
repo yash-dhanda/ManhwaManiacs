@@ -12,12 +12,14 @@ import 'package:manhwamaniacs/features/content_mode/content_mode_controller.dart
 import 'package:manhwamaniacs/features/library/providers/intelligence_providers.dart';
 import 'package:manhwamaniacs/features/library/providers/pending_ask_provider.dart';
 import 'package:manhwamaniacs/skins/contract.g.dart';
+import 'package:manhwamaniacs/skins/discover_for_me_route.dart';
 import 'package:manhwamaniacs/skins/glass/copy/ai.dart' show glassAiPartialLine;
 import 'package:manhwamaniacs/skins/glass/frame.dart';
 import 'package:manhwamaniacs/skins/glass/primitives/ai/ai_notice.dart';
 import 'package:manhwamaniacs/skins/glass/primitives/common.dart';
 import 'package:manhwamaniacs/skins/glass/primitives/letter_reveal.dart';
 import 'package:manhwamaniacs/skins/glass/primitives/pull_to_refresh.dart';
+import 'package:manhwamaniacs/skins/glass/screens/discover_for_me/entry_block.dart';
 import 'package:manhwamaniacs/skins/glass/screens/picks/answer_list.dart';
 import 'package:manhwamaniacs/skins/glass/screens/picks/ask_box.dart';
 import 'package:manhwamaniacs/skins/glass/screens/picks/ask_controller.dart';
@@ -204,6 +206,10 @@ class _ForYouScreenState extends ConsumerState<ForYouScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: GlassDiscoverForMeEntry(onOpen: () => unawaited(ref.read(skinRouterProvider).push<void>(kDiscoverForMePath))),
+          ),
           if (widget.genre != null)
             Padding(
                 padding: const EdgeInsets.only(bottom: 8),

@@ -259,11 +259,11 @@ class _BackupBodyState extends ConsumerState<BackupBody> {
               child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      GlassText('RESTORE', role: gt.typeFootnote, wght: 600, color: gt.colorLabel2),
+                      GlassText('Restore', role: gt.typeFootnote, wght: 600, color: gt.colorLabel2),
                       const SizedBox(height: 4),
                       GlassText('Restoring replaces everything on this server with the backup. It applies on the next restart, and nothing of the current state is kept.', role: gt.typeFootnote, color: gt.colorLabel2),
                       const SizedBox(height: 12),
-                      GlassButton(label: 'Choose backup file', onPressed: on ? () => unawaited(_choose()) : null),
+                      GlassButton(label: 'Choose backup file', variant: GlassButtonVariant.plain, hang: true, onPressed: on ? () => unawaited(_choose()) : null),
                       const SizedBox(height: 8),
                       GlassText(_file == null ? 'No file chosen. Nothing is uploaded until you confirm.' : '${_file!.name} · ${formatStorageBytes(_file!.size)}', role: gt.typeFootnote, color: gt.colorLabel2),
                       if (_fileError != null) Padding(padding: const EdgeInsets.only(top: 4), child: Semantics(liveRegion: true, child: GlassText(_fileError!, role: gt.typeFootnote, color: gt.colorDanger))),

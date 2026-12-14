@@ -28,7 +28,6 @@ import 'package:manhwamaniacs/skins/glass/screens/home/hero_claim.dart';
 import 'package:manhwamaniacs/skins/glass/screens/home/home_actions.dart';
 import 'package:manhwamaniacs/skins/glass/screens/home/home_chrome.dart';
 import 'package:manhwamaniacs/skins/glass/screens/home/home_data.dart';
-import 'package:manhwamaniacs/skins/glass/screens/home/home_dock_menu.dart';
 import 'package:manhwamaniacs/skins/glass/screens/home/home_field_ripple.dart';
 import 'package:manhwamaniacs/skins/glass/screens/home/home_rail_common.dart';
 import 'package:manhwamaniacs/skins/glass/screens/home/home_rails.dart';
@@ -152,22 +151,10 @@ class _GlassHomeScreenState extends ConsumerState<GlassHomeScreen> with WidgetsB
     _syncAccessory();
   }
 
-  void _syncAccessory() {
-    final item = firstContinue(ref.read(homeFeedProvider).valueOrNull, ref.read(continueHiddenProvider));
-    if (_spotPast && item != null) {
-      final row = item.row;
-      _accessory.setContinue(
-        GlassContinueAccessory(
-          title: 'Continue ${row.title ?? row.seriesKey}',
-          subtitle: chLabelOf(row.chapterNumber),
-          coverUrl: row.coverUrl,
-          onOpen: (from) => unawaited(continueSeries(context, ref, HomeContinueTarget.fromContinue(item), from)),
-        ),
-      );
-    } else {
-      _accessory.setContinue(null);
-    }
-  }
+  /// The "Continue <series> · Ch N" strip above the dock is gone: it followed the reader to every tab (it stayed up over Sources and
+  /// Library once Home had scrolled) and covered the last rows of every list. Home still offers Continue in its spotlight and rails;
+  /// the strip's slot now serves narration and downloads only.
+  void _syncAccessory() => _accessory.setContinue(null);
 
   /// A route is pushed over Home: on its own branch navigator, or on the root one (a sheet, a reader, the recap). The depth provider is
   /// watched only to rebuild when a level comes or goes.

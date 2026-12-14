@@ -40,7 +40,7 @@ void main() {
 
   m40Test('the banner by worst state and the four cards', (t) async {
     await pumpStatus(t);
-    expect(find.text('ADMINISTRATION'), findsOneWidget);
+    expect(find.text('Administration'), findsOneWidget);
     expect(find.text('System status'), findsWidgets);
     expect(find.text('Everything is running'), findsOneWidget);
     for (final c in ['Backend', 'Update checker', 'Recent checks', 'Source health']) {

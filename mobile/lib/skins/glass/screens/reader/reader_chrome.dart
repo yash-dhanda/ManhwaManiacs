@@ -139,7 +139,8 @@ class _GlassReaderChromeState extends ConsumerState<GlassReaderChrome> with Tick
         final t = host.pageTinted && tint != null && tint.a > 0.01 ? tint.withValues(alpha: 1) : null;
         return RainOnGlassHost(
           active: host.rainOn && visible,
-          light: ref.watch(glassLightAngleProvider).valueOrNull ?? kLightAngleRest,
+          // Only the rain reads the live angle: watching it here rebuilt the whole chrome at the accelerometer's rate, hidden or not.
+          light: host.rainOn && visible ? ref.watch(glassLightAngleProvider).valueOrNull ?? kLightAngleRest : kLightAngleRest,
           child: Stack(
           clipBehavior: Clip.none,
           children: [
@@ -180,6 +181,8 @@ class _GlassReaderChromeState extends ConsumerState<GlassReaderChrome> with Tick
         builder: (context, child) {
           final v = _shown.value.clamp(0.0, 1.0);
           if (v >= 1) return child!;
+          // Fully dematerialised (and not asked back) it is nothing: its glass, tickers and per-frame rebuilds are not mounted at all.
+          if (v <= 0 && !widget.state.chromeVisible) return const SizedBox.shrink();
           return Opacity(
             opacity: v,
             child: Transform.scale(
@@ -213,13 +216,18 @@ class _GlassReaderChromeState extends ConsumerState<GlassReaderChrome> with Tick
           child: _live(visible, _materialised(_Rail(host: host, state: s, height: railH, railTop: railTop))),
         ),
       // The match capsule takes the bottom line while the hit lens shows.
-      if (!_pillGone && !host.matchesShown && !host.guidedOn)
+      // With the chrome hidden the capsule dematerialises with the rest of it and nothing is left floating over the page: the
+      // "4 / 32" pill it used to minimise into sat on the art for the whole read. The capsule never minimises (constant 0).
+      if (!host.matchesShown && !host.guidedOn)
         Positioned(
           left: widget.column.left,
           width: widget.column.width,
           bottom: g.bottom,
           height: 56,
-          child: Center(child: _BottomCapsule(host: host, state: s, pill: _pill, visible: visible, lb: bottomLb, tint: t, maxWidth: math.min(520, widget.column.width - 32))),
+          child: _live(
+            visible,
+            _materialised(Center(child: _BottomCapsule(host: host, state: s, pill: const AlwaysStoppedAnimation<double>(0), visible: visible, lb: bottomLb, tint: t, maxWidth: math.min(520, widget.column.width - 32)))),
+          ),
         ),
       if (host.goToOpen)
         Positioned.fill(child: _GoToLayer(host: host, state: s, g: g, tint: t)),
@@ -310,8 +318,9 @@ class _SoftEdges extends StatelessWidget {
           ),
         );
     return Positioned.fill(
-      child: FadeTransition(
-        opacity: shown,
+      child: AnimatedBuilder(
+        animation: shown,
+        builder: (context, child) => shown.value <= 0 ? const SizedBox.shrink() : FadeTransition(opacity: shown, child: child),
         child: Column(children: [edge(Alignment.topCenter, top), const Spacer(), edge(Alignment.bottomCenter, bottom)]),
       ),
     );

@@ -35,6 +35,22 @@ services:
       # user's is_admin, not a token — the first registered account bootstraps as
       # admin. Cookies are Secure by default (all envs are HTTPS behind Caddy).
       - MM_COOKIE_SECURE=${MM_COOKIE_SECURE:-true}
+      # Asura Scans / Aurora Scans download-speed tuning. All optional: blank
+      # means "use the defaults" in backend/connectors/http/source_tuning.py
+      # (API_MIN_INTERVAL seconds, API_BURST, MAX_RETRIES, PAGE_CACHE_SECONDS,
+      # CHAPTER_CACHE_SECONDS) and core/config.py (page-image bucket). These are
+      # speed/politeness knobs, not credentials: neither site has an API key.
+      - MM_RATE_LIMIT_PAGE_IMAGES=${MM_RATE_LIMIT_PAGE_IMAGES:-}
+      - MM_ASURASCANS_API_MIN_INTERVAL=${MM_ASURASCANS_API_MIN_INTERVAL:-}
+      - MM_ASURASCANS_API_BURST=${MM_ASURASCANS_API_BURST:-}
+      - MM_ASURASCANS_MAX_RETRIES=${MM_ASURASCANS_MAX_RETRIES:-}
+      - MM_ASURASCANS_PAGE_CACHE_SECONDS=${MM_ASURASCANS_PAGE_CACHE_SECONDS:-}
+      - MM_ASURASCANS_CHAPTER_CACHE_SECONDS=${MM_ASURASCANS_CHAPTER_CACHE_SECONDS:-}
+      - MM_AURORASCANS_API_MIN_INTERVAL=${MM_AURORASCANS_API_MIN_INTERVAL:-}
+      - MM_AURORASCANS_API_BURST=${MM_AURORASCANS_API_BURST:-}
+      - MM_AURORASCANS_MAX_RETRIES=${MM_AURORASCANS_MAX_RETRIES:-}
+      - MM_AURORASCANS_PAGE_CACHE_SECONDS=${MM_AURORASCANS_PAGE_CACHE_SECONDS:-}
+      - MM_AURORASCANS_CHAPTER_CACHE_SECONDS=${MM_AURORASCANS_CHAPTER_CACHE_SECONDS:-}
       # Allow self-service signup after the bootstrap admin exists. Defaults to
       # CLOSED: these instances are internet-facing via Cloudflare, and an open
       # signup on a public host lets strangers create accounts on the household

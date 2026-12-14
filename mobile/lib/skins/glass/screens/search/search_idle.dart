@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:manhwamaniacs/features/library/providers/pending_ask_provider.dart';
 import 'package:manhwamaniacs/features/library/utils/recent_searches.dart';
 import 'package:manhwamaniacs/skins/contract.g.dart';
+import 'package:manhwamaniacs/skins/discover_for_me_route.dart';
 import 'package:manhwamaniacs/skins/glass/primitives/chip.dart';
 import 'package:manhwamaniacs/skins/glass/primitives/common.dart';
 import 'package:manhwamaniacs/skins/glass/primitives/glyphs.dart';
 import 'package:manhwamaniacs/skins/glass/primitives/glyphs_more.dart';
+import 'package:manhwamaniacs/skins/glass/screens/discover_for_me/entry_block.dart';
 import 'package:manhwamaniacs/skins/glass/screens/search/search_common.dart';
 import 'package:manhwamaniacs/skins/glass/shell/search_orb.dart';
 import 'package:manhwamaniacs/skins/skins.dart';
@@ -29,6 +31,11 @@ class SearchIdle extends ConsumerWidget {
     return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // `go`, not `push`: the deck lives in the Home branch, and pushing it over this root route would build a second shell.
+          section([
+            GlassDiscoverForMeEntry(onOpen: () => ref.read(skinRouterProvider).go(kDiscoverForMePath)),
+            const SizedBox(height: 16),
+          ]),
           if (recent.isNotEmpty) section([
             GlassLabel('Recent', role: gt.typeHeadline),
             for (final r in recent)

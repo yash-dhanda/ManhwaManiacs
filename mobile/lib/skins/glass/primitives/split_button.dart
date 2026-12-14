@@ -28,6 +28,7 @@ class GlassSplitButton extends ConsumerStatefulWidget {
     this.semanticsLabel,
     this.twin,
     this.forcePressed,
+    this.height = 50,
   });
 
   final String label;
@@ -38,6 +39,9 @@ class GlassSplitButton extends ConsumerStatefulWidget {
   /// "Continue, chapter 143": what the primary segment says to assistive tech when its visible label is shorter.
   final String? semanticsLabel;
   final GlassTwin? twin;
+
+  /// The segments' height (the trailing one is as wide as it is tall); a row that shares one height with its neighbours sets it.
+  final double height;
 
   /// For the gallery: 0 for the primary segment, 1 for the trailing one.
   final int? forcePressed;
@@ -59,9 +63,9 @@ class _GlassSplitButtonState extends ConsumerState<GlassSplitButton> with GlassL
     final legible = ref.watch(glassA11yProvider.select((a) => a.legible));
     final st = roleStyle(context, gt.typeHeadline, onGlass: true, legible: legible, wght: 640, maxScale: 1.5);
     final lw = measureText(context, widget.label, st).width;
-    final h = math.max(50.0, measureText(context, widget.label, st).height + 20);
+    final h = math.max(widget.height, measureText(context, widget.label, st).height + 20);
     final primary = Size((lw + 40).ceilToDouble(), h);
-    final more = Size(50, h);
+    final more = Size(h > widget.height ? 50 : widget.height, h);
     final pressed = widget.forcePressed ?? _down;
     final disabled = widget.onPressed == null;
     final suppressed = GlassLit.suppressed;

@@ -217,7 +217,7 @@ class _GlassCatalogueScreenState extends ConsumerState<GlassCatalogueScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        GlassPoster(cover: HomeCoverImage(url: s.coverUrl, width: posterW), title: s.title, width: posterW, onTap: () => unawaited(openSeries(ref, id, s.id))),
+                        GlassPoster(cover: HomeCoverImage(url: s.coverUrl, width: posterW, name: s.title), title: s.title, width: posterW, onTap: () => unawaited(openSeries(ref, id, s.id))),
                         const SizedBox(height: 6),
                         GlassLabel(s.title, role: gt.typeFootnote, wght: 600, maxLines: 2),
                       ],

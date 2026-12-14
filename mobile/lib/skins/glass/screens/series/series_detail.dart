@@ -17,7 +17,6 @@ import 'package:manhwamaniacs/skins/glass/glass/follow_ring.dart';
 import 'package:manhwamaniacs/skins/glass/parts/ai/more_like_this_rail.dart';
 import 'package:manhwamaniacs/skins/glass/parts/circle/series_circle_row.dart' show SeriesCircleBlock;
 import 'package:manhwamaniacs/skins/glass/parts/recommend/recommend_sheet.dart' show openRecommendSheet;
-import 'package:manhwamaniacs/skins/glass/primitives/common.dart';
 import 'package:manhwamaniacs/skins/glass/primitives/fast_scroll.dart';
 import 'package:manhwamaniacs/skins/glass/primitives/glass_button.dart' show GlassButtonIcon;
 import 'package:manhwamaniacs/skins/glass/primitives/glyphs_more.dart';
@@ -26,16 +25,16 @@ import 'package:manhwamaniacs/skins/glass/primitives/image_viewer.dart';
 import 'package:manhwamaniacs/skins/glass/routes/glass_form_route.dart';
 import 'package:manhwamaniacs/skins/glass/routes/glass_sheet_route.dart';
 import 'package:manhwamaniacs/skins/glass/routes/sheet_registry.dart' show glassSheetRegistered;
-import 'package:manhwamaniacs/skins/glass/screens/home/home_common.dart' show paletteOf, HomeCoverImage;
+import 'package:manhwamaniacs/skins/glass/screens/home/home_common.dart' show paletteOf;
 import 'package:manhwamaniacs/skins/glass/screens/series/book_page.dart' show kTocRowExtent;
 import 'package:manhwamaniacs/skins/glass/screens/series/chapter_extents.dart';
 import 'package:manhwamaniacs/skins/glass/screens/series/chapters_section.dart';
-import 'package:manhwamaniacs/skins/glass/screens/series/collapse.dart';
 import 'package:manhwamaniacs/skins/glass/screens/series/download_card.dart';
 import 'package:manhwamaniacs/skins/glass/screens/series/series_actions.dart';
 import 'package:manhwamaniacs/skins/glass/screens/series/series_data.dart';
 import 'package:manhwamaniacs/skins/glass/screens/series/series_header.dart';
 import 'package:manhwamaniacs/skins/glass/screens/series/series_keys.dart';
+import 'package:manhwamaniacs/skins/glass/screens/series/series_sheet_header.dart';
 import 'package:manhwamaniacs/skins/glass/screens/series/series_states.dart';
 import 'package:manhwamaniacs/skins/glass/shell/focus_policy.dart';
 import 'package:manhwamaniacs/skins/glass/transitions/dive.dart';
@@ -48,6 +47,12 @@ SeriesLayout seriesLayoutOf(Size size) {
   if (size.shortestSide < 600) return SeriesLayout.phone;
   return size.width >= 1024 ? SeriesLayout.desktop : SeriesLayout.tablet;
 }
+
+/// How far the header block rises onto the band (and gives that room back to the layout).
+const double _headerLift = 96;
+
+/// On the phone sheet: the space between the sheet's own header bar and the header block.
+const double _sheetHeaderGap = 56;
 
 /// What a page variant (the manga series detail, the book page) contributes to the shared page.
 abstract class SeriesVariant {
@@ -90,6 +95,8 @@ class SeriesPageState extends ConsumerState<GlassSeriesPage> {
   GlassAmbientSpec? _prevAmbient;
   StateController<GlassAmbientSpec?>? _amb;
   bool _warmed = false;
+  bool _titleAway = false;
+  StateController<SeriesSheetHeader?>? _header;
 
   GlassSeriesData get data => widget.data;
   SeriesLayout get layout => seriesLayoutOf(MediaQuery.sizeOf(context));
@@ -116,6 +123,7 @@ class SeriesPageState extends ConsumerState<GlassSeriesPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (!inSheet) titleFocus.requestFocus();
+      _publishHeader();
       _openSheetParam();
       if (widget.focusChapter != null) jumpTo(widget.focusChapter!);
     });
@@ -123,6 +131,48 @@ class SeriesPageState extends ConsumerState<GlassSeriesPage> {
 
   void _changed() {
     if (mounted) setState(() {});
+  }
+
+  @override
+  void didUpdateWidget(GlassSeriesPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.data != widget.data) WidgetsBinding.instance.addPostFrameCallback((_) => _publishHeader());
+  }
+
+  /// Tells the phone sheet's header which series it carries and whether the big title has scrolled out of view.
+  void _publishHeader() {
+    if (!mounted || !inSheet) return;
+    final StateController<SeriesSheetHeader?> c = _header ?? ref.read(seriesSheetHeaderProvider(ModalRoute.of(context)).notifier);
+    _header = c;
+    final SeriesSheetHeader next = (data: data, titleScrolledAway: _titleAway);
+    if (c.state != next) c.state = next;
+  }
+
+  /// Whether the big title's bottom edge has left the page's top; a title whose row is no longer built has left it too.
+  bool _titleGone() {
+    final title = titleFocus.context?.findRenderObject();
+    final page = context.findRenderObject();
+    if (page is! RenderBox || !page.hasSize) return false;
+    if (title is! RenderBox || !title.attached || !title.hasSize) return true;
+    return title.localToGlobal(Offset(0, title.size.height)).dy < page.localToGlobal(Offset.zero).dy + 8;
+  }
+
+  bool _checkQueued = false;
+
+  /// A scroll notification arrives before the frame's layout, so the title's position is measured after the frame.
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth != 0 || !inSheet || _checkQueued) return false;
+    _checkQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkQueued = false;
+      if (!mounted) return;
+      final gone = _titleGone();
+      if (gone != _titleAway) {
+        _titleAway = gone;
+        _publishHeader();
+      }
+    });
+    return false;
   }
 
   void _ambient() {
@@ -136,9 +186,12 @@ class SeriesPageState extends ConsumerState<GlassSeriesPage> {
   @override
   void dispose() {
     final reg = _shortcuts, t = _shortcutToken, prev = _prevAmbient;
-    final amb = _amb;
+    final amb = _amb, header = _header;
     Future.microtask(() {
       reg.unregister(t);
+      try {
+        header?.state = null;
+      } catch (_) {}
       try {
         if (amb != null && prev != null) amb.state = prev;
       } catch (_) {}
@@ -255,7 +308,11 @@ class SeriesPageState extends ConsumerState<GlassSeriesPage> {
   Widget _below() => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if ((data.series.description ?? '').isNotEmpty) ...[SeriesDescription(text: data.series.description!), const SizedBox(height: 16)],
+          if ((data.series.description ?? '').isNotEmpty) ...[
+            SeriesDescription(text: data.series.description!),
+            // "More" is a 44 px target under the text: the gap after it is smaller than after a description that has none.
+            SizedBox(height: data.series.description!.length > 140 ? 8 : 16),
+          ],
           if (layout == SeriesLayout.desktop) const SizedBox.shrink() else ...[OfficialLinks(data: data), const SizedBox(height: 12)],
           SeriesDownloadCard(data: data),
           const SizedBox(height: 8),
@@ -282,12 +339,18 @@ class SeriesPageState extends ConsumerState<GlassSeriesPage> {
     final size = MediaQuery.sizeOf(context);
     final l = layout;
     final margin = GlassFrame.screenMargin(context);
-    final bandH = l == SeriesLayout.desktop ? 240.0 : 280.0;
+    // The phone sheet has its own header bar right above the page, so its band is only the soft start of the hero: just the room the
+    // header block rises into plus [_sheetHeaderGap]. The wider layouts keep the 280 (240 on the desktop frame) band with the nav row.
+    final sheet = inSheet;
+    final bandH = sheet ? _headerLift + _sheetHeaderGap : (l == SeriesLayout.desktop ? 240.0 : 280.0);
     final route = ModalRoute.of(context);
     final leading = route is GlassSheetRoute || route is GlassFormRoute ? null : GlassBackChevron(onTap: () => seriesBack(ref, sourceId: data.followed == null ? data.sourceId : null));
+    final inset = leading == null ? 0.0 : MediaQuery.paddingOf(context).top;
+    // The backdrop is gone where the header block starts: 120 px down on the desktop frame (its left column), else where the lift ends.
+    final fadeEnd = l == SeriesLayout.desktop ? 120.0 : bandH + inset - _headerLift;
     final band = GlassFollowRing(
       controller: ring,
-      child: KeyedSubtree(key: bandKey, child: SeriesBand(data: data, height: bandH + (leading == null ? 0 : MediaQuery.paddingOf(context).top), topInset: leading == null ? 0 : MediaQuery.paddingOf(context).top, leading: leading, onMore: openMenu)),
+      child: KeyedSubtree(key: bandKey, child: SeriesBand(data: data, height: bandH + inset, fadeEnd: fadeEnd, topInset: inset, leading: leading, actions: !sheet, onMore: openMenu)),
     );
     final offline = !isOnline(ref);
 
@@ -331,7 +394,7 @@ class SeriesPageState extends ConsumerState<GlassSeriesPage> {
           // above the chapters); the rest follows 16 px under it.
           SliverPadding(
             padding: EdgeInsets.symmetric(horizontal: margin),
-            sliver: SliverToBoxAdapter(child: SeriesLift(by: 96, child: widget.variant.header(context, this))),
+            sliver: SliverToBoxAdapter(child: SeriesLift(by: _headerLift, child: widget.variant.header(context, this))),
           ),
           SliverPadding(padding: EdgeInsets.fromLTRB(margin, 16, margin, 0), sliver: SliverToBoxAdapter(child: _below())),
           ..._chapterSlivers(),
@@ -357,6 +420,8 @@ class SeriesPageState extends ConsumerState<GlassSeriesPage> {
       }
     }
 
+    if (sheet) scroll = NotificationListener<ScrollNotification>(onNotification: _onScroll, child: scroll);
+
     final page = SeriesKeys(
       commands: commands,
       onEscape: escape,
@@ -366,7 +431,6 @@ class SeriesPageState extends ConsumerState<GlassSeriesPage> {
           children: [
             Positioned.fill(child: scroll),
             if (left != null) left,
-            if (inSheet) Positioned(top: 0, left: 0, right: 0, child: CollapseCapsule(data: data)),
             if (offline) const Positioned(top: 12, left: 0, right: 0, child: Center(child: SeriesOfflineCapsule())),
             ChapterSelectToolbar(data: data, chapters: chapters),
           ],
@@ -390,52 +454,6 @@ class GlassBackChevron extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       GlassIconButton(key: const ValueKey('series-back'), icon: GlassButtonIcon(GlassGlyph28.caretLeft.regular), label: 'Back', kind: GlassIconButtonKind.nav, onPressed: onTap);
-}
-
-/// The nav row's title capsule on phones (glass 8.12 Collapsing header): a 24 px cover thumbnail and the title, driven 1:1 by the
-/// sheet offset between `medium` (hidden) and `large` (shown).
-class CollapseCapsule extends StatelessWidget {
-  const CollapseCapsule({super.key, required this.data});
-  final GlassSeriesData data;
-
-  @override
-  Widget build(BuildContext context) {
-    final route = ModalRoute.of(context);
-    if (route is! GlassSheetRoute) return const SizedBox.shrink();
-    final ctl = route.sheetController;
-    return ListenableBuilder(
-      listenable: ctl,
-      builder: (context, _) {
-        final m = ctl.metrics;
-        if (m == null) return const SizedBox.shrink();
-        final vh = m.viewportSize.height;
-        final large = sheetLargePx(vh, MediaQuery.paddingOf(context).top);
-        final medium = sheetDetentPx(GlassDetent.medium, viewport: vh, large: large);
-        final p = collapseProgress(vh - m.offset, vh - medium, vh - large);
-        if (p <= 0.01) return const SizedBox.shrink();
-        return IgnorePointer(
-          child: Opacity(
-            key: const ValueKey('series-collapse-capsule'),
-            opacity: p,
-            child: Container(
-              height: 44,
-              margin: const EdgeInsets.fromLTRB(56, 4, 56, 0),
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              decoration: ShapeDecoration(color: gt.colorFill2, shape: const StadiumBorder()),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ClipRRect(borderRadius: BorderRadius.circular(4), child: SizedBox(width: 24, height: 36 * p.clamp(0.66, 1.0), child: HomeCoverImage(url: data.series.coverUrl, width: 24))),
-                  const SizedBox(width: 8),
-                  Flexible(child: GlassLabel(data.title, role: gt.typeHeadline, onGlass: true)),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
 }
 
 /// The page's progress value, for the sheet's opening detent and the warm-up.

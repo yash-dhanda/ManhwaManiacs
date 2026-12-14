@@ -11,8 +11,10 @@ import 'package:manhwamaniacs/features/sources/models/source_pin.dart';
 import 'package:manhwamaniacs/features/sources/providers/discover_providers.dart';
 import 'package:manhwamaniacs/features/sources/providers/source_pins_provider.dart';
 import 'package:manhwamaniacs/features/sources/providers/sources_provider.dart';
+import 'package:manhwamaniacs/skins/glass/primitives/cards/source_row_card.dart';
 import 'package:manhwamaniacs/skins/glass/primitives/list/reorder_list.dart';
 import 'package:manhwamaniacs/skins/glass/primitives/search_field.dart';
+import 'package:manhwamaniacs/skins/glass/screens/sources/source_list.dart' show sourceNote;
 import 'package:manhwamaniacs/skins/glass/screens/sources/sources_screen.dart';
 
 import '../shell/shell_rig.dart';
@@ -136,5 +138,32 @@ void main() {
     t.widget<GlassReorderList<SourceSummary>>(find.byType(GlassReorderList<SourceSummary>)).onReorder(1, 0);
     await t.pump();
     expect(log, contains('reorder:xa,yd,yb,xc'));
+  });
+
+  group('source rows', () {
+    SourceSummary named(String d, {String name = 'MangaMania', bool mature = false}) => SourceSummary(id: 'x', name: name, description: d, browsable: true, supportsImport: false, mature: mature);
+
+    test('the stock "Browse and read from X" sentence and a repeated name never show; a short real note does', () {
+      expect(sourceNote(named('Browse and read from MangaMania')), '');
+      expect(sourceNote(named('MangaMania')), '');
+      expect(sourceNote(named('Official translations only')), 'Official translations only');
+      expect(sourceNote(named('A very long description that would be cut in the middle of a word')), '', reason: 'longer than a line: left out, never ellipsised mid-word');
+    });
+
+    testWidgets('rows of one list share one height and one 8 px gap, with the tags where the sentence was', (t) async {
+      final sources = [for (final id in ['a', 'b', 'c', 'd']) SourceSummary(id: id, name: 'Source $id', description: 'Browse and read from Source $id', browsable: true, supportsImport: false, language: 'en', health: const SourceHealth(status: SourceHealthStatus.ok))];
+      await pumpGlassShell(t, start: '/sources', extra: overrides([], sources: sources));
+      expect(find.textContaining('Browse and read'), findsNothing);
+      final cards = find.byType(GlassSourceRowCard);
+      expect(cards, findsNWidgets(4));
+      final rects = [for (var i = 0; i < 4; i++) t.getRect(cards.at(i))];
+      for (final r in rects) {
+        expect(r.height, rects.first.height, reason: 'every row is one height');
+      }
+      for (var i = 1; i < 4; i++) {
+        expect(rects[i].top - rects[i - 1].bottom, 8, reason: 'one gap between rows');
+      }
+      expect(find.text('EN'), findsNWidgets(4));
+    });
   });
 }

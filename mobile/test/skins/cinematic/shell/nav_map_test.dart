@@ -25,6 +25,7 @@ void main() {
     check('/sources/mangadex', 2, 'DISCOVER · SOURCES', folio: '04', note: false);
     check('/ocr', 2, 'DISCOVER · DIALOGUE', folio: '09');
     check('/library/recommendations', 2, 'DISCOVER · PICKS', folio: '12');
+    check('/discover/for-me', 2, 'DISCOVER · FOR ME', folio: '12');
     check('/downloads', 3, 'DOWNLOADS', folio: '05');
     check('/more', 4, 'INDEX');
     check('/settings', 4, 'SETTINGS', folio: '00');

@@ -1,0 +1,121 @@
+{
+  "items": [
+    {
+      "anilist_id": 105778,
+      "title": "Tower of God",
+      "alt_titles": [],
+      "format": "Manhwa",
+      "country": "KR",
+      "status": "Ongoing",
+      "chapters": 640,
+      "rating": 8.3,
+      "rating_count_hint": null,
+      "genres": [
+        "Action",
+        "Adventure",
+        "Fantasy",
+        "Mystery"
+      ],
+      "tags": [
+        "Tower",
+        "Male Protagonist",
+        "Survival",
+        "Power Fantasy"
+      ],
+      "cover_url": "https://s4.anilist.co/105778.jpg",
+      "is_adult": false,
+      "platforms": [],
+      "anilist_url": "https://anilist.co/manga/105778",
+      "available": [],
+      "why": "Another tower to climb, with the survival edge you like.",
+      "ambient": null,
+      "palette": null
+    },
+    {
+      "anilist_id": 119163,
+      "title": "The Beginning After the End",
+      "alt_titles": [],
+      "format": "Manhwa",
+      "country": "KR",
+      "status": "Ongoing",
+      "chapters": 230,
+      "rating": 8.2,
+      "rating_count_hint": null,
+      "genres": [
+        "Action",
+        "Adventure",
+        "Fantasy"
+      ],
+      "tags": [
+        "Reincarnation",
+        "Magic",
+        "Male Protagonist",
+        "Royal Affairs"
+      ],
+      "cover_url": "https://s4.anilist.co/119163.jpg",
+      "is_adult": false,
+      "platforms": [],
+      "anilist_url": "https://anilist.co/manga/119163",
+      "available": [
+        {
+          "source_id": "asurascans",
+          "source_name": "Asura Scans",
+          "series_key": "the-beginning-after-the-end-1a2b3c4d"
+        }
+      ],
+      "why": null,
+      "ambient": null,
+      "palette": null
+    },
+    {
+      "anilist_id": 97690,
+      "title": "Eleceed",
+      "alt_titles": [],
+      "format": "Manhwa",
+      "country": "KR",
+      "status": "Ongoing",
+      "chapters": 330,
+      "rating": 8.3,
+      "rating_count_hint": null,
+      "genres": [
+        "Action",
+        "Comedy",
+        "Supernatural"
+      ],
+      "tags": [
+        "Super Power",
+        "School",
+        "Male Protagonist"
+      ],
+      "cover_url": "https://s4.anilist.co/97690.jpg",
+      "is_adult": false,
+      "platforms": [
+        {
+          "site": "Webtoon",
+          "url": "https://www.webtoons.com/en/action/eleceed/list?title_no=1571"
+        }
+      ],
+      "anilist_url": "https://anilist.co/manga/97690",
+      "available": [],
+      "why": null,
+      "ambient": null,
+      "palette": null
+    }
+  ],
+  "next_cursor": "eyJ2IjoxLCJuIjozLCJsIjp7IjAwOWNlMjQxIjotMSwiNWExMjlkYTEiOi0xLCJjMjE4NmQ0NiI6LTEsIjRkNGQwMmE1IjoxLCI2NmFjZGYxZSI6MSwiYmYxYzQ4YWUiOjEsImVjYzNhN2I2IjoxLCI2NWRjNzUwYSI6MSwiNjEzMDM0ZTEiOi0xLCI0ZTA4OWEwMSI6MSwiYTZjNDA0ODciOjF9LCJmIjpbXSwieCI6W119",
+  "question": {
+    "id": "favourite_titles",
+    "group": "Titles",
+    "prompt": "What are your all-time favourites?",
+    "kind": "text",
+    "options": [],
+    "scale": null,
+    "max_choices": null,
+    "max_text": 5,
+    "priority": 5
+  },
+  "swiped": 41,
+  "answered": 7,
+  "total": 25,
+  "unavailable_reason": null
+}

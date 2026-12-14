@@ -46,7 +46,7 @@ class PinnedShelf extends ConsumerWidget {
                       child: Row(children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(12),
-                          child: SizedBox(width: 48, height: 48, child: s.iconUrl == null || s.iconUrl!.isEmpty ? GlassSourceMonogram(name: s.name, sourceId: s.id, size: 48) : HomeCoverImage(url: s.iconUrl, width: 48)),
+                          child: SizedBox(width: 48, height: 48, child: s.iconUrl == null || s.iconUrl!.isEmpty ? GlassSourceMonogram(name: s.name, sourceId: s.id, size: 48) : HomeCoverImage(url: s.iconUrl, width: 48, name: s.name, tileWhileLoading: true)),
                         ),
                         const SizedBox(width: 10),
                         Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [GlassLabel(s.name, role: gt.typeHeadline), GlassLabel(line, role: gt.typeCaption1, color: gt.colorLabel2, maxLines: 2)])),

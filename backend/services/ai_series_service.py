@@ -370,7 +370,7 @@ class AiSeriesService:
                 "country": None, "status": r.status,
                 "chapters": len(chapters) if isinstance(chapters, list) and chapters else None,
                 "rating": None, "genres": [str(g) for g in _loads(r.genres) or []][:5],
-                "cover_url": _proxy_cover(r.source_id, r.series_key), "is_adult": False,
+                "tags": [], "cover_url": _proxy_cover(r.source_id, r.series_key), "is_adult": False,
                 "platforms": [], "anilist_url": None,
                 "available": [{"source_id": r.source_id,
                                "source_name": d.name if d else r.source_id,

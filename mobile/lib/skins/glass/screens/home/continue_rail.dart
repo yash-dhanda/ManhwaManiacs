@@ -78,7 +78,7 @@ class ContinueCard extends ConsumerWidget {
       excludeFromSemantics: true, // the trailing ellipsis is the accessible way to the same menu
       onLongPress: menu,
       child: GlassContinueStack(
-        cover: HomeHero(sourceId: row.sourceId, seriesKey: row.seriesKey, child: HomeCoverImage(url: row.coverUrl, width: 88)),
+        cover: HomeHero(sourceId: row.sourceId, seriesKey: row.seriesKey, child: HomeCoverImage(url: row.coverUrl, width: 88, name: row.title ?? row.seriesKey)),
         title: row.title ?? row.seriesKey,
         chapter: row.chapterNumber,
         page: row.lastPage,

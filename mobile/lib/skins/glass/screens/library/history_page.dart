@@ -152,7 +152,7 @@ class _GlassHistoryPageState extends ConsumerState<GlassHistoryPage> {
       if (offline) {
         final local = _local();
         if (local.isNotEmpty) {
-          slivers.add(SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.only(bottom: 8), child: GlassLabel('On this device', role: gt.typeFootnote, upper: true, color: gt.colorLabel2))));
+          slivers.add(SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.only(bottom: 8), child: GlassLabel('On this device', role: gt.typeFootnote, color: gt.colorLabel2))));
           slivers.add(SliverList.builder(itemCount: local.length, itemBuilder: (context, i) => HistoryTimelineRow(item: local[i])));
         }
       }
@@ -167,7 +167,7 @@ class _GlassHistoryPageState extends ConsumerState<GlassHistoryPage> {
         groups.last.$2.add(r);
       }
       for (final g in groups) {
-        slivers.add(SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.only(top: 12, bottom: 8), child: Semantics(header: true, headingLevel: 2, child: GlassLabel(g.$1, role: gt.typeFootnote, wght: 600, upper: true, color: gt.colorLabel2)))));
+        slivers.add(SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.only(top: 12, bottom: 8), child: Semantics(header: true, headingLevel: 2, child: GlassLabel(g.$1, role: gt.typeFootnote, wght: 600, color: gt.colorLabel2)))));
         if (_bySeries) {
           slivers.add(SliverLayoutBuilder(builder: (context, c) {
             const gap = 12.0;
