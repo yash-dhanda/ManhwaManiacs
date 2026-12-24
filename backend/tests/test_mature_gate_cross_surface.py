@@ -39,6 +39,7 @@ with a reason, the ones that cannot carry series-derived data at all.
 
 from __future__ import annotations
 
+import json
 from unittest.mock import patch
 
 import pytest
@@ -53,6 +54,7 @@ from database.models import (
     ChapterOcr,
     Collection,
     CollectionSeries,
+    SourceBrowseCache,
     SourcePin,
     SourceSeriesCache,
     UpdateNotification,
@@ -791,6 +793,7 @@ SOURCE_LISTINGS = [
     ("/sources", lambda c, h: c.get("/sources", headers=h)),
     ("/sources/health", lambda c, h: c.get("/sources/health", headers=h)),
     ("/sources/pins", lambda c, h: c.get("/sources/pins", headers=h)),
+    ("/sources/covers", lambda c, h: c.get("/sources/covers", headers=h)),
     ("/updates/sources", lambda c, h: c.get("/updates/sources", headers=h)),
 ]
 
@@ -813,6 +816,17 @@ def pinned_mature_source(db_session, household, mature_source):
                 sort_order=0,
             )
         )
+    # What /sources/covers reads: the source's cached first page.
+    cover = f"/sources/{MATURE_SRC}/series/s1/cover"
+    db_session.add(
+        SourceBrowseCache(
+            source_id=MATURE_SRC,
+            sort="",
+            genre="",
+            page=1,
+            payload=json.dumps({"items": [{"id": "s1", "title": "S", "cover_url": cover}]}),
+        )
+    )
     db_session.commit()
 
 

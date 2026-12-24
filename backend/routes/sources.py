@@ -252,6 +252,20 @@ def list_source_health(service: BrowseDep, response: Response) -> list[dict[str,
     return items
 
 
+# NOTE: a literal route, so it too MUST stay ahead of ``/{source_id}/...``.
+@router.get("/covers")
+@limiter.limit(sources_limit)
+def list_front_page_covers(
+    cache: CacheDep, request: Request, response: Response
+) -> dict[str, list[str]]:
+    """Cover paths of every visible source's first pages, ready to download.
+
+    The app saves these to the device so a source opens with its covers
+    already there. Reads cached listings only; nothing upstream is contacted.
+    """
+    return {"covers": cache.front_page_covers()}
+
+
 # NOTE: like ``/search`` above, both literal ``/pins`` routes MUST stay ahead of
 # the ``/{source_id}/...`` routes or FastAPI captures "pins" as a source id.
 @router.get("/pins")

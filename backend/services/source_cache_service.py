@@ -32,6 +32,7 @@ import threading
 from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import timedelta
+from itertools import zip_longest
 from typing import Annotated, Any
 
 from fastapi import Depends
@@ -623,6 +624,32 @@ class SourceCacheService:
         if warm_next:
             self._maybe_warm_next(source_id, sort_key, genre_key, page, payload)
         return payload
+
+    def front_page_covers(self) -> list[str]:
+        """Cover paths on the cached first pages, for a client to keep on device.
+
+        Row by row across sources rather than source by source, so a download
+        that stops early still leaves every source with something to show. Only
+        cached listings are read (``cover_warm_service`` keeps them current);
+        both 18+ rules apply as they do to a browse.
+        """
+        rows = self._db.execute(
+            select(SourceBrowseCache)
+            .where(SourceBrowseCache.page == 1, SourceBrowseCache.genre == "")
+            .order_by(SourceBrowseCache.source_id, SourceBrowseCache.sort)
+        ).scalars()
+        columns: list[list[str]] = []
+        for row in rows:
+            try:
+                self._browse.ensure_visible(row.source_id)
+                listing = self._gate_listing(json.loads(row.payload))
+            except (AppError, ValueError):
+                continue
+            columns.append(
+                [str(i["cover_url"]) for i in listing.get("items") or [] if i.get("cover_url")]
+            )
+        rounds = zip_longest(*columns)
+        return list(dict.fromkeys(path for r in rounds for path in r if path))
 
     # --- rendered covers -------------------------------------------------
 
