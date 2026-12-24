@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +11,7 @@ import 'package:manhwamaniacs/features/auth/providers/auth_controller.dart';
 import 'package:manhwamaniacs/features/profiles/providers/notify_enabled_provider.dart';
 import 'package:manhwamaniacs/features/settings/providers/source_cache_ttl_provider.dart';
 import 'package:manhwamaniacs/features/updates/models/update_settings.dart';
+import 'package:manhwamaniacs/features/updates/providers/chapter_notices_provider.dart';
 import 'package:manhwamaniacs/shared/providers/repository_providers.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_button.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_number_field.dart';
@@ -41,7 +43,37 @@ class NotificationsSection extends ConsumerWidget {
         description:
             "When this is off, new chapters don't reach your Library badge, Updates or the stop-press banner. Each series keeps its own bell for when you turn it back on. Saved for this profile.",
       ),
+      if (!kIsWeb && Theme.of(context).platform == TargetPlatform.iOS) IPhoneNoticesRow(profileOn: notify),
       if (admin) const AdminNotifications() else const SizedBox.shrink(),
+    ],);
+  }
+}
+
+/// Local notifications on this iPhone. [profileOn] is the profile's own switch above: without it there is nothing to announce.
+class IPhoneNoticesRow extends ConsumerWidget {
+  const IPhoneNoticesRow({super.key, required this.profileOn});
+  final bool profileOn;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.cine;
+    final notices = ref.watch(chapterNoticesProvider);
+    final notifier = ref.read(chapterNoticesProvider.notifier);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      switchRow(
+        'notify-iphone',
+        'Notifications on this iPhone',
+        notices.on,
+        notifier.setOn,
+        disabled: !profileOn,
+        description:
+            'iOS decides when the app may look for new chapters, so a notice can arrive some hours late. After you swipe the app away, none come until you open it again. 18+ series are never named.',
+      ),
+      if (notices.refused) ...[
+        SettingsCaption('Notifications are turned off for this app in iPhone Settings.', tone: c.colorProof),
+        quietAction('Open iPhone Settings', () => unawaited(notifier.openSettings())),
+      ] else if (notices.on && AuthController.sessionOnly)
+        const SettingsCaption('Not running: sign in again with Keep me signed in turned on.'),
     ],);
   }
 }

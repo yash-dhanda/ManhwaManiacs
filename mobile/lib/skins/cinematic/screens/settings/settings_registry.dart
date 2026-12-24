@@ -25,7 +25,7 @@ import 'package:manhwamaniacs/skins/cinematic/screens/settings/sections/server_s
 import 'package:manhwamaniacs/skins/cinematic/screens/settings/sections/storage_section.dart';
 
 /// Where a row exists (a row that is not rendered must not be searchable).
-enum RowGate { always, android, admin, novels, tablet, mature, widget }
+enum RowGate { always, android, ios, admin, novels, tablet, mature, widget }
 
 class SettingsRowSpec {
   const SettingsRowSpec(this.id, this.label, {this.keywords = const [], this.gate = RowGate.always});
@@ -182,6 +182,7 @@ final List<SettingsSectionDef> allSettingsSections = [
   ], perProfile: true,),
   SettingsSectionDef('notifications', 'Notifications', (_) => const NotificationsSection(), const [
     SettingsRowSpec('notify', 'Notify me about new chapters', keywords: ['bell', 'updates']),
+    SettingsRowSpec('notify-iphone', 'Notifications on this iPhone', keywords: ['alerts', 'lock screen', 'new chapters', 'permission'], gate: RowGate.ios),
     SettingsRowSpec('check-auto', 'Check automatically', keywords: ['schedule'], gate: RowGate.admin),
     SettingsRowSpec('check-startup', 'Check on startup', gate: RowGate.admin),
     SettingsRowSpec('check-interval', 'Check interval', keywords: ['minutes'], gate: RowGate.admin),
@@ -217,8 +218,8 @@ SettingsSectionDef? settingsSectionOf(String slug) => allSettingsSections.where(
 
 /// What decides which sections and rows exist.
 class SettingsEnv {
-  const SettingsEnv({required this.admin, required this.novels, required this.clientDownloads, required this.tablet, required this.android, this.mature = false, this.widget = false});
-  final bool admin, novels, clientDownloads, tablet, android;
+  const SettingsEnv({required this.admin, required this.novels, required this.clientDownloads, required this.tablet, required this.android, this.ios = false, this.mature = false, this.widget = false});
+  final bool admin, novels, clientDownloads, tablet, android, ios;
 
   /// This profile's 18+ gate is open (the Circle's `Include 18+ titles` row).
   final bool mature;
@@ -229,6 +230,7 @@ class SettingsEnv {
   bool allows(RowGate g) => switch (g) {
         RowGate.always => true,
         RowGate.android => android,
+        RowGate.ios => ios,
         RowGate.admin => admin,
         RowGate.novels => novels,
         RowGate.tablet => tablet,
