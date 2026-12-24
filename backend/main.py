@@ -16,6 +16,7 @@ import os
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
+from anyio import to_thread
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.concurrency import run_in_threadpool
@@ -35,6 +36,7 @@ from services.auth_service import (
     AuthService,
     _extract_token,
 )
+from services.cover_warm_service import CoverWarmer
 from services.update_scheduler import get_update_manager
 
 
@@ -417,15 +419,22 @@ def create_app(*, run_migrations: bool = True, run_workers: bool = True) -> Fast
             prune_expired_sessions()
             sweep_cache_retention_at_startup()
             log_registration_posture()
+        # Sync endpoints run on anyio's pool, 40 threads by default. A phone
+        # saving 20 chapters holds 32 of them waiting on image CDNs, which left
+        # 8 for every other request on the box. These threads mostly wait.
+        to_thread.current_default_thread_limiter().total_tokens = 120
         update_manager = get_update_manager()
+        cover_warmer = CoverWarmer()
         if run_workers:
             update_manager.start()
+            cover_warmer.start()
         startup_logger = logging.getLogger("uvicorn.error")
         validate_registry()
         log_registered_connectors(startup_logger)
         _log_registered_routes(_app)
         yield
         if run_workers:
+            cover_warmer.stop()
             update_manager.stop()
 
     # Interactive API docs + the OpenAPI schema publish the full endpoint map

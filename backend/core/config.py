@@ -170,17 +170,15 @@ class Settings(BaseModel):
     cover_cache_ttl_minutes: int = 30 * 24 * 60
     # HARD disk ceiling for the whole rendered-cover cache. Least-recently-used
     # rows are deleted until the total is back under it, so this number is the
-    # worst case, not an estimate: 256 MB of stored bytes against a ~20 GB VPS
-    # budget (measured, the SQLite file runs ~2.5% above the payload once the
-    # PK and last_used_at indexes are counted, so ~264 MB of actual disk).
-    # Measured on the VPS, a cover rendered at the 360 px grid width averages
-    # 44 KB and one at 160 px averages 12 KB, so this budget holds roughly
-    # 6,000 grid-sized covers or 21,000 thumbnails — far more distinct series
-    # than this instance will ever browse.
+    # worst case, not an estimate: 1 GB of stored bytes (measured, the SQLite
+    # file runs ~2.5% above the payload once the PK and last_used_at indexes
+    # are counted). Measured on the VPS, a cover rendered for a grid averages
+    # 44 KB, so this holds roughly 24,000 of them: every source's front pages
+    # (``cover_warm_service``, ~5,000) plus what people browse to.
     # Bounded by bytes rather than rows (as the JSON caches are) because these
     # rows are binary and uneven. <=0 disables the ceiling.
     # MM_COVER_CACHE_MAX_BYTES.
-    cover_cache_max_bytes: int = 256 * 1024 * 1024
+    cover_cache_max_bytes: int = 1024 * 1024 * 1024
     # Per-row ceiling. A cover rendered at <=720 px that still encodes larger
     # than this is pathological; it is still SERVED, just never stored, so one
     # weird source cannot eat the whole budget. MM_COVER_CACHE_MAX_ROW_BYTES.

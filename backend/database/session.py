@@ -21,7 +21,7 @@ def get_engine() -> Engine:
         f"sqlite:///{settings.db_path}",
         connect_args={"check_same_thread": False},
         # SQLAlchemy's default QueuePool for a file-backed SQLite URL is 5 + 10
-        # overflow -- 15 connections, against anyio's 40-thread pool for the
+        # overflow -- 15 connections, against anyio's thread pool (120, see main) for the
         # sync ``def`` endpoints that make up most of this app. Any route that
         # holds its session across something slow therefore starves unrelated
         # requests long before the thread pool is busy, and they fail with a
@@ -29,8 +29,8 @@ def get_engine() -> Engine:
         # envelope knows about. WAL keeps concurrent readers cheap, so the
         # ceiling can simply match the request pool instead of sitting a third
         # of the way below it.
-        pool_size=20,
-        max_overflow=20,
+        pool_size=40,
+        max_overflow=80,
     )
     install_sqlite_pragmas(engine)
     return engine

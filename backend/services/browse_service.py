@@ -8,6 +8,8 @@ import logging
 import re
 import threading
 import time
+from collections import OrderedDict
+from dataclasses import replace
 from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -35,6 +37,7 @@ from database.session import get_db
 from connectors.base import ChapterLockedError, SourceConnector
 from connectors.branding import series_page_url
 from connectors.http import egress, swallowed
+from connectors.http.browser_transport import BrowserFallbackTransport
 from connectors.http.client import (
     ConnectorHttpError,
     ResponseTooLargeError,
@@ -74,8 +77,8 @@ logger = logging.getLogger(__name__)
 # One pooled, keep-alive client makes the second image onward reuse the
 # connection the first one opened. Bounded so a long reading session cannot
 # accumulate sockets across dozens of CDNs.
-_IMAGE_POOL_MAX_CONNECTIONS = 64
-_IMAGE_POOL_MAX_KEEPALIVE = 32
+_IMAGE_POOL_MAX_CONNECTIONS = 96
+_IMAGE_POOL_MAX_KEEPALIVE = 48
 _IMAGE_POOL_KEEPALIVE_EXPIRY_SECONDS = 60.0
 # Wall-clock budget for one proxied image body. The client's 30s timeout is per
 # socket read, so an upstream trickling a byte at a time never trips it and
@@ -94,16 +97,14 @@ _image_client_lock = threading.Lock()
 def _build_image_client(**extra: Any) -> Any:
     import httpx
 
-    return httpx.Client(
-        follow_redirects=False,
-        timeout=30.0,
-        limits=httpx.Limits(
-            max_connections=_IMAGE_POOL_MAX_CONNECTIONS,
-            max_keepalive_connections=_IMAGE_POOL_MAX_KEEPALIVE,
-            keepalive_expiry=_IMAGE_POOL_KEEPALIVE_EXPIRY_SECONDS,
-        ),
-        **extra,
+    limits = httpx.Limits(
+        max_connections=_IMAGE_POOL_MAX_CONNECTIONS,
+        max_keepalive_connections=_IMAGE_POOL_MAX_KEEPALIVE,
+        keepalive_expiry=_IMAGE_POOL_KEEPALIVE_EXPIRY_SECONDS,
     )
+    if "proxy" not in extra:
+        extra["transport"] = BrowserFallbackTransport(limits=limits)
+    return httpx.Client(follow_redirects=False, timeout=30.0, limits=limits, **extra)
 
 
 def _image_client() -> Any:
@@ -193,6 +194,15 @@ def _safe_image_media_type(media_type: str | None) -> str:
     if cleaned in _ALLOWED_IMAGE_MEDIA_TYPES:
         return cleaned
     return "application/octet-stream"
+
+
+def _https(url: str) -> str:
+    """A connector's image URL, over https.
+
+    A few sites (fanfox, mangatown) still print ``http://`` links for hosts
+    that serve https. Plain http is never fetched, so all of them were refused.
+    """
+    return "https://" + url[len("http://"):] if url.startswith("http://") else url
 
 
 _search_executor: ThreadPoolExecutor | None = None
@@ -388,7 +398,32 @@ def chapter_identity(source_id: str, chapter_key: str) -> str:
     return _identity(source_id, "chapter_identity", chapter_key)
 
 
+#: The upstream cover URL of series recently listed, by ``(source_id, key)``.
+#:
+#: A listing already carries each cover's URL, but clients are handed the proxy
+#: path, so the URL used to be dropped and every uncached cover re-scraped the
+#: whole series page (on Madara sites the chapter list too) to find it again.
+#: In memory on purpose: some URLs carry a token that expires within hours, and
+#: a miss only costs the old, slower path.
+_known_covers: OrderedDict[tuple[str, str], Series] = OrderedDict()
+_known_covers_lock = threading.Lock()
+_KNOWN_COVERS_MAX = 20_000
+
+
+def _remember_cover(source_id: str, series: Series) -> None:
+    if not series.cover_url:
+        return
+    key = (source_id, fully_unquote(series.id))
+    with _known_covers_lock:
+        # The description is the bulk of a row and the gate never reads it.
+        _known_covers[key] = replace(series, description=None)
+        _known_covers.move_to_end(key)
+        while len(_known_covers) > _KNOWN_COVERS_MAX:
+            _known_covers.popitem(last=False)
+
+
 def _serialize_series(series: Series, source_id: str) -> dict[str, object]:
+    _remember_cover(source_id, series)
     return {
         "id": series.id,
         "source_id": source_id,
@@ -1257,6 +1292,7 @@ class BrowseService:
             if key in seen:
                 continue
             seen.add(key)
+            _remember_cover(source_id, series)
             scored.append(
                 (
                     _relevance_score(series.title, query_norm, tokens),
@@ -1661,6 +1697,14 @@ class BrowseService:
 
     def resolve_series_cover(self, source_id: str, series_id: str) -> tuple[str, bytes]:
         connector = self._get_connector(source_id)
+        known = _known_covers.get((source_id, fully_unquote(series_id)))
+        if known is not None and known.cover_url:
+            self._require_visible_series(known, connector, source_id)
+            try:
+                return self._fetch_url(_https(known.cover_url), connector)
+            except AppError:
+                # An expired token, a moved file: ask the series page instead.
+                logger.debug("known cover failed for %s/%s", source_id, series_id)
         with self._map_source_errors(source_id):
             series = connector.get_series(fully_unquote(series_id))
         if series is None or not series.cover_url:
@@ -1672,7 +1716,7 @@ class BrowseService:
         # A cover is the one piece of an adult row that is explicit on its own,
         # so it is gated with the metadata rather than left reachable by key.
         self._require_visible_series(series, connector, source_id)
-        return self._fetch_url(series.cover_url, connector)
+        return self._fetch_url(_https(series.cover_url), connector)
 
     def _fetch_remote_image(self, page: Page, connector: SourceConnector) -> tuple[str, bytes]:
         if not page.remote_url:
@@ -1681,7 +1725,7 @@ class BrowseService:
                 code="remote_url_missing",
                 status_code=404,
             )
-        return self._fetch_url(page.remote_url, connector)
+        return self._fetch_url(_https(page.remote_url), connector)
 
     def _validate_outbound_url(self, url: str, connector: SourceConnector) -> str:
         return validate_outbound_url(url, connector)
@@ -1768,6 +1812,7 @@ class BrowseService:
         except httpx.HTTPError as exc:
             if egress.is_proxy_failure(connector.source_type, exc):
                 self._raise_source_connector_error(connector.source_type, exc)
+            logger.warning("image fetch failed for %s: %s", connector.source_type, exc)
             raise AppError(
                 "Failed to fetch remote image.",
                 code="remote_fetch_failed",

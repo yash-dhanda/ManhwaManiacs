@@ -4,12 +4,16 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from core.config import get_settings
+from core.rate_limit import limiter, session_key
+from database.models import User
 from routes.app_distribution import render_landing_html
+from services import client_error_log
+from services.auth_service import get_current_user
 from services.browse_service import BrowseService, get_browse_service
 
 router = APIRouter(tags=["system"])
@@ -21,6 +25,25 @@ class SystemStatus(BaseModel):
     status: str
     name: str
     version: str
+
+
+class ClientError(BaseModel):
+    """One distinct error on a device, with how often it was seen."""
+
+    reference: str = Field(max_length=16)
+    source: str = Field(max_length=80)
+    type: str = Field(max_length=120)
+    message: str = Field(max_length=1000)
+    stack: str = Field(default="", max_length=4000)
+    route: str = Field(default="", max_length=300)
+    count: int = Field(default=1, ge=1, le=100_000)
+
+
+class ClientErrorReport(BaseModel):
+    version: str = Field(max_length=40)
+    platform: str = Field(max_length=80)
+    skin: str = Field(default="", max_length=20)
+    errors: list[ClientError] = Field(min_length=1, max_length=20)
 
 
 class SourceHealthSummary(BaseModel):
@@ -84,3 +107,15 @@ def source_health_summary(service: BrowseDep) -> SourceHealthSummary:
     total.
     """
     return SourceHealthSummary(**service.source_health_summary())
+
+
+@router.post("/system/client-errors", status_code=204)
+@limiter.limit("20/minute", key_func=session_key)
+def report_client_errors(
+    report: ClientErrorReport,
+    request: Request,
+    user: Annotated[User, Depends(get_current_user)],
+) -> Response:
+    """Record errors an app hit, so a "Something broke" page has a cause."""
+    client_error_log.append(user.id, report.model_dump())
+    return Response(status_code=204)
