@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:manhwamaniacs/skins/cinematic/a11y/folio.dart';
 import 'package:manhwamaniacs/skins/cinematic/hit.dart';
+import 'package:manhwamaniacs/skins/cinematic/primitives/cine_text_field.dart';
 import 'package:manhwamaniacs/skins/cinematic/stock.dart';
 import 'package:manhwamaniacs/skins/cinematic/tokens.g.dart';
 import 'package:manhwamaniacs/skins/cinematic/type.dart';
@@ -12,7 +13,7 @@ enum NovelFolioMode { chapter, book, timeLeft }
 
 /// The progress folio of the bottom bar (cinematic 8.15.3): `42% · 6 MIN LEFT`. A tap cycles
 /// chapter %, book %, time left; a 450 ms press (or `g`, through [NovelProgressFolioState.beginEdit])
-/// turns it into a number field (`42 %`, `TextInputType.number`): IME done jumps to that paragraph
+/// turns it into a number field (`42 %`): IME done jumps to that paragraph
 /// bucket, `Esc` or the back gesture cancels.
 class NovelProgressFolio extends StatefulWidget {
   const NovelProgressFolio({
@@ -115,7 +116,7 @@ class NovelProgressFolioState extends State<NovelProgressFolio> {
                   key: const Key('novel-progress-field'),
                   controller: _text,
                   focusNode: _focus,
-                  keyboardType: TextInputType.number,
+                  keyboardType: kCineNumberKeyboard,
                   textInputAction: TextInputAction.done,
                   textAlign: TextAlign.center,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(3)],

@@ -188,7 +188,7 @@ class _NovelContentsBodyState extends ConsumerState<NovelContentsBody> {
             label: 'Chapter number',
             controller: _query,
             numeric: true,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            keyboardType: kCineNumberKeyboard,
             inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
             textInputAction: TextInputAction.done,
             onChanged: (v) => setState(() => _q = v),

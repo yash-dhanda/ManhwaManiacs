@@ -8,6 +8,10 @@ import 'package:manhwamaniacs/skins/cinematic/primitives/glyphs.dart';
 import 'package:manhwamaniacs/skins/cinematic/tokens.g.dart';
 import 'package:manhwamaniacs/skins/cinematic/type.dart';
 
+/// The keyboard of every number field. iPhone's plain number pads have no return key, so "go to page" could be typed
+/// and never sent; the signed one has it. The fields filter or parse what is typed.
+const kCineNumberKeyboard = TextInputType.numberWithOptions(signed: true, decimal: true);
+
 class _DottedPainter extends CustomPainter {
   const _DottedPainter(this.color);
   final Color color;

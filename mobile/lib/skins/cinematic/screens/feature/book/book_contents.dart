@@ -3,6 +3,7 @@ import 'package:manhwamaniacs/features/novels/utils/novel_book.dart';
 import 'package:manhwamaniacs/features/sources/models/source_series.dart';
 import 'package:manhwamaniacs/skins/cinematic/icons/phosphor.g.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_segmented_control.dart';
+import 'package:manhwamaniacs/skins/cinematic/primitives/cine_text_field.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/feature/book/book_states.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/feature/book/contents_row.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/feature/feature_states.dart';
@@ -106,7 +107,7 @@ class BookContentsToolbar extends StatelessWidget {
                   key: const Key('inline-go-to'),
                   controller: goToController,
                   focusNode: goToFocus,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: kCineNumberKeyboard,
                   textInputAction: TextInputAction.go,
                   decoration: const InputDecoration(labelText: 'Chapter number', isDense: true),
                   onChanged: onGoToSubmitted,

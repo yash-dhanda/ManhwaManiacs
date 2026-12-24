@@ -127,7 +127,7 @@ class _ContentsListState extends State<ContentsList> {
                   controller: _goto,
                   numeric: true,
                   textAlign: TextAlign.end,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: kCineNumberKeyboard,
                   inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
                   textInputAction: TextInputAction.done,
                   onSubmitted: _go,
