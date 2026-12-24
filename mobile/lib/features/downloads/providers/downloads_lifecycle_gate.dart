@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:manhwamaniacs/core/error/error_reporter.dart';
 import 'package:manhwamaniacs/core/logging/app_logger.dart';
 import 'package:manhwamaniacs/features/downloads/providers/bookmark_outbox_provider.dart';
 import 'package:manhwamaniacs/features/downloads/providers/currently_open_chapter_provider.dart';
@@ -14,6 +15,8 @@ import 'package:manhwamaniacs/features/downloads/providers/storage_settings_prov
 import 'package:manhwamaniacs/features/downloads/queue/download_queue_controller.dart';
 import 'package:manhwamaniacs/features/ocr/controllers/ocr_run_controller.dart';
 import 'package:manhwamaniacs/features/profiles/providers/profile_queues.dart';
+import 'package:manhwamaniacs/features/reader/utils/reader_wakelock.dart';
+import 'package:manhwamaniacs/features/sources/providers/cover_prefetch_provider.dart';
 import 'package:manhwamaniacs/features/sources/providers/source_progress_backfill.dart';
 
 /// Wraps the app and drives every piece of 1c-M3 that has to run on a
@@ -58,6 +61,10 @@ class _DownloadsLifecycleGateState extends ConsumerState<DownloadsLifecycleGate>
     with WidgetsBindingObserver {
   StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
 
+  /// Covers of every source, after the first screen has had the connection to itself.
+  Timer? _coverTimer;
+  DateTime? _coversAt;
+
   @override
   void initState() {
     super.initState();
@@ -86,8 +93,17 @@ class _DownloadsLifecycleGateState extends ConsumerState<DownloadsLifecycleGate>
         // The launch pass ran before the session was known, so a skin switch or an onboarding
         // finish that never reached the server goes now.
         unawaited(ref.read(profileQueuesFlushProvider)());
+        _coversAt = null;
+        _scheduleCovers();
       });
     });
+    // The phone locking itself stopped every long download.
+    ref.listenManual<bool>(
+      downloadQueueControllerProvider.select((s) => s.isDownloading),
+      (previous, next) {
+        if (previous != next && (next || previous != null)) ref.read(downloadsKeepAwakeProvider)(next);
+      },
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) => _onActive(isLaunch: true));
   }
 
@@ -99,7 +115,10 @@ class _DownloadsLifecycleGateState extends ConsumerState<DownloadsLifecycleGate>
       controller.setForeground(true);
       ocr.setForeground(true);
       _onActive(isLaunch: false);
-    } else {
+    } else if (state != AppLifecycleState.inactive) {
+      // `inactive` is Control Centre, a notification or a call banner over the running app: nothing is about to be
+      // suspended, and pausing for it stopped the queue on every swipe.
+      //
       // Foreground-only downloads (spec §3): pause before the queue's next
       // network call rather than let it race an app that's about to suspend.
       controller.setForeground(false);
@@ -117,6 +136,21 @@ class _DownloadsLifecycleGateState extends ConsumerState<DownloadsLifecycleGate>
     unawaited(ref.read(bookmarkOutboxControllerProvider).flush());
     unawaited(ref.read(bookmarkOutboxControllerProvider).sync());
     unawaited(ref.read(profileQueuesFlushProvider)());
+    unawaited(appErrorReporter.flush());
+    _scheduleCovers();
+  }
+
+  void _scheduleCovers() {
+    final last = _coversAt;
+    if (last != null && DateTime.now().difference(last) < const Duration(hours: 1)) return;
+    if (ref.read(activeDownloadsScopeIdProvider) == null) return;
+    _coverTimer?.cancel();
+    _coverTimer = Timer(const Duration(seconds: 4), () async {
+      if (!mounted) return;
+      await ref.read(coverPrefetcherProvider).run();
+      // Left halfway: the next return to the app carries on instead of waiting the hour.
+      if (mounted && WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused) _coversAt = DateTime.now();
+    });
   }
 
   /// Queues this profile's stranded Sources-tab progress (once per profile,
@@ -166,6 +200,7 @@ class _DownloadsLifecycleGateState extends ConsumerState<DownloadsLifecycleGate>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _coverTimer?.cancel();
     unawaited(_connectivitySubscription?.cancel());
     super.dispose();
   }
