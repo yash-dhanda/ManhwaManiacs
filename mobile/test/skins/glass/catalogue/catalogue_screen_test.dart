@@ -40,7 +40,7 @@ List<Override> ov(Future<SourceBrowseState> Function() answer, {bool browsable =
 
 void main() {
   testWidgets('loaded: header, count line, modes, posters, end of results', (t) async {
-    await pumpGlassShell(t, start: '/sources/a', extra: ov(() async => SourceBrowseState(items: [series('One'), series('Two')], total: 412, cache: {'fetched_at': DateTime.now().subtract(const Duration(minutes: 12)).toIso8601String()})));
+    await pumpGlassShell(t, start: '/sources/a', extra: ov(() async => SourceBrowseState(items: [series('One'), series('Two')], total: 412, cache: {'fetched_at': DateTime.now().toUtc().subtract(const Duration(minutes: 12)).toIso8601String()})));
     await t.pump(const Duration(seconds: 2));
     expect(find.byType(GlassCatalogueScreen), findsOneWidget);
     expect(find.text('Popular'), findsOneWidget);
@@ -58,7 +58,7 @@ void main() {
   });
 
   testWidgets('stale copy reads Saved copy and explains on tap', (t) async {
-    await pumpGlassShell(t, start: '/sources/a', extra: ov(() async => SourceBrowseState(items: [series('One')], total: 1, cache: {'stale': true, 'fetched_at': DateTime.now().subtract(const Duration(hours: 2)).toIso8601String()})));
+    await pumpGlassShell(t, start: '/sources/a', extra: ov(() async => SourceBrowseState(items: [series('One')], total: 1, cache: {'stale': true, 'fetched_at': DateTime.now().toUtc().subtract(const Duration(hours: 2)).toIso8601String()})));
     await t.pump(const Duration(seconds: 2));
     expect(find.text('Saved copy · 2 h'), findsOneWidget);
     await t.tap(find.text('Saved copy · 2 h'));
