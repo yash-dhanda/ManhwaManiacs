@@ -12,6 +12,7 @@ import 'package:manhwamaniacs/features/downloads/providers/retention_maintenance
 import 'package:manhwamaniacs/features/downloads/queue/download_queue_controller.dart';
 import 'package:manhwamaniacs/features/downloads/services/retention_maintenance.dart';
 import 'package:manhwamaniacs/features/downloads/utils/pending_removals.dart';
+import 'package:manhwamaniacs/features/reader/utils/reader_wakelock.dart';
 import 'package:manhwamaniacs/features/settings/models/app_changelog.dart';
 import 'package:manhwamaniacs/features/settings/providers/app_changelog_provider.dart';
 import 'package:manhwamaniacs/features/settings/providers/settings_provider.dart';
@@ -56,6 +57,8 @@ class _LoggingQueue extends DownloadQueueController {
 
   @override
   DownloadQueueState build() => const DownloadQueueState();
+
+  void show({required bool downloading}) => state = state.copyWith(isDownloading: downloading);
 
   @override
   void setForeground(bool foreground) {
@@ -138,6 +141,32 @@ Future<Rig> pumpShell(
 }
 
 void main() {
+  testWidgets('Control Centre over the app does not pause downloads; leaving the app does', (t) async {
+    await pumpShell(t);
+    _LoggingQueue.log.clear();
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    expect(_LoggingQueue.log, isNot(contains('fg:false')));
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    expect(_LoggingQueue.log, contains('fg:false'));
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the screen is held on while the queue works, and let go after', (t) async {
+    final held = <bool>[];
+    final rig = await pumpShell(t, extra: [downloadsKeepAwakeProvider.overrideWithValue(held.add)]);
+    final queue = rig.container.read(downloadQueueControllerProvider.notifier) as _LoggingQueue;
+    queue.show(downloading: true);
+    await t.pump();
+    queue.show(downloading: false);
+    await t.pump();
+    expect(held, [true, false]);
+    await t.pumpWidget(const SizedBox());
+  });
+
   group('lifecycle under the Cinematic skin (mobile G10)', () {
     testWidgets('backgrounding pauses the queue with the backgrounded reason; returning sweeps, resumes and flushes', (t) async {
       final r = await pumpShell(t);
