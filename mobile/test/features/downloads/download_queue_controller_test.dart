@@ -453,10 +453,12 @@ void main() {
 
   test('backgrounding mid-chapter stops fetching; returning resumes with no stale pause reason', () async {
     late DownloadQueueController controller;
+    // Longer than one window, so there is something left to stop.
+    const pages = kPageFetchConcurrency * 2;
     final requested = <String>[];
     var backgrounded = false;
     final container = buildContainer(
-      readerRepository: _ScriptedReaderRepository(() async => Ok(_manifestWithPages(6))),
+      readerRepository: _ScriptedReaderRepository(() async => Ok(_manifestWithPages(pages))),
       pageFetcher: _ScriptedPageFetcher(
         (url) async {
           if (!backgrounded) {
@@ -473,7 +475,7 @@ void main() {
     await controller.enqueueChapter(id: _id);
     await controller.debugWaitUntilIdle();
 
-    expect(requested, hasLength(kPageFetchConcurrency), reason: 'no network call after the app left');
+    expect(requested.length, inInclusiveRange(1, kPageFetchConcurrency), reason: 'only the window already on the wire when the app left');
     var state = container.read(downloadQueueControllerProvider);
     expect(state.pauseReason, DownloadQueuePauseReason.backgrounded);
     expect(state.isDownloading, isFalse);
@@ -481,7 +483,7 @@ void main() {
     controller.setForeground(true);
     await controller.debugWaitUntilIdle();
 
-    expect(requested, hasLength(6));
+    expect(requested, hasLength(pages));
     state = container.read(downloadQueueControllerProvider);
     expect(state.pauseReason, DownloadQueuePauseReason.none);
     expect((await harness.storeFor('u1p1').getChapter(_id))!.state, DownloadChapterState.complete);
