@@ -35,7 +35,7 @@ Widget _ground(BuildContext context, Widget child, {VoidCallback? onBack}) => Sk
                   child,
                   Positioned(
                     top: MediaQuery.viewPaddingOf(context).top,
-                    left: 8,
+                    left: 8 + MediaQuery.viewPaddingOf(context).left,
                     child: CineIconButton(label: 'Back to the series', role: CineIconRole.back, onPressed: onBack),
                   ),
                 ],),

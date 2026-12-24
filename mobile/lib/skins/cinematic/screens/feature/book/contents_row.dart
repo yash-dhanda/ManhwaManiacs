@@ -6,44 +6,12 @@ import 'package:manhwamaniacs/features/sources/models/source_series.dart';
 import 'package:manhwamaniacs/skins/cinematic/focus_ring.dart';
 import 'package:manhwamaniacs/skins/cinematic/icons/phosphor.g.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_download_mark.dart';
+import 'package:manhwamaniacs/skins/cinematic/primitives/rows/cine_dot_leader.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/feature/feature_states.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/feature/manga/schedule_row.dart';
 import 'package:manhwamaniacs/skins/cinematic/tokens.g.dart';
 
 const double kContentsRowExtent = 48;
-
-/// Dot leaders: a `·` every 0.5 em in `ink.30` between the title and the
-/// length.
-class DotLeader extends StatelessWidget {
-  const DotLeader({super.key, required this.color, this.em = 16});
-  final Color color;
-  final double em;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, box) => CustomPaint(
-          size: Size(box.maxWidth, 16),
-          painter: _LeaderPainter(color, em / 2),
-        ),
-      );
-}
-
-class _LeaderPainter extends CustomPainter {
-  _LeaderPainter(this.color, this.step);
-  final Color color;
-  final double step;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()..color = color;
-    for (var x = step / 2; x < size.width; x += step) {
-      canvas.drawCircle(Offset(x, size.height - 3), 0.8, p);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_LeaderPainter old) => old.color != color || old.step != step;
-}
 
 /// One contents row (§7.16, 48 px minimum): ordinal, title, dot leaders,
 /// length, state mark.
@@ -114,15 +82,18 @@ class ContentsRow extends StatelessWidget {
                 textAlign: TextAlign.right, style: folio.copyWith(color: t.colorSpot),),
           ),
           const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              e.title ?? '',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: body.copyWith(color: ink),
+          // The title takes what it needs and the dots the rest: as two flex children they split the row in half.
+          Expanded(
+            child: CineLeaderRow(
+              label: Text(
+                e.title ?? '',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: body.copyWith(color: ink),
+              ),
             ),
           ),
-          Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: DotLeader(color: t.colorInk30))),
+          const SizedBox(width: 6),
           if (reactionSlot != null) Padding(padding: const EdgeInsets.only(left: 6), child: reactionSlot),
           if (minutes != null) Text('$minutes MIN', style: folio.copyWith(color: t.colorInk60)),
           if (percent != null)

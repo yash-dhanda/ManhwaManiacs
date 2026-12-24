@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:manhwamaniacs/skins/cinematic/a11y/folio.dart';
 import 'package:manhwamaniacs/skins/cinematic/focus_ring.dart';
@@ -104,12 +106,14 @@ class _Title extends StatelessWidget {
         // A narrow title group (four trailing buttons on a phone) drops the series name: every
         // target keeps its 44 / 48 hit area, so the folio is what stays.
         final roomForSeries = box.maxWidth >= hit * 2 + 16 + (houseSoundLabel != null ? hit : 0);
-        return _row(context, c, hit, folioText, showSeries: roomForSeries);
+        // The folio keeps its own width, up to three quarters; the series name takes all the rest.
+        final folioMax = math.max(hit, (box.maxWidth - 16 - (houseSoundLabel != null ? hit : 0)) * 0.75);
+        return _row(context, c, hit, folioText, showSeries: roomForSeries, folioMax: folioMax);
       },
     );
   }
 
-  Widget _row(BuildContext context, CineTokens c, double hit, String folioText, {required bool showSeries}) {
+  Widget _row(BuildContext context, CineTokens c, double hit, String folioText, {required bool showSeries, required double folioMax}) {
     return Row(
       children: [
         if (showSeries) Flexible(
@@ -134,6 +138,11 @@ class _Title extends StatelessWidget {
         if (showSeries) ExcludeSemantics(child: CineRoleText(' · ', c.typeNav, color: c.colorInk45)),
         if (loading)
           Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: CineRoleText(folioText, c.typeFolio, color: c.colorSpot)))
+        else if (showSeries)
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: folioMax),
+            child: _FolioButton(folioText: folioText, folio: folio, onOpenContents: onOpenContents),
+          )
         else
           Flexible(
             flex: 3,

@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manhwamaniacs/features/downloads/models/download_chapter_state.dart';
+import 'package:manhwamaniacs/skins/cinematic/primitives/rows/cine_dot_leader.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/feature/book/book_states.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/feature/book/book_view.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/feature/book/contents_row.dart';
@@ -133,7 +134,7 @@ void main() {
   testWidgets('contents rows: ordinal, title, dot leaders and the length', (tester) async {
     await _book(tester, fixture: 'novel-short');
     expect(find.byType(ContentsRow), findsWidgets);
-    expect(find.byType(DotLeader), findsWidgets);
+    expect(find.byType(CineDotLeader), findsWidgets);
     expect(tester.getSize(find.byType(ContentsRow).first).height, greaterThanOrEqualTo(48));
   });
 
