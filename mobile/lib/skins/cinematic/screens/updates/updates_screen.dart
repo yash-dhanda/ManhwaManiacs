@@ -289,7 +289,7 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen> with SingleTicker
     final profiles = ref.watch(profilesProvider).valueOrNull ?? const [];
     final activeId = ref.watch(activeProfileProvider)?.id;
     final noticesOff = profiles.any((p) => p.id == activeId && !p.notifyEnabled);
-    final grid = CineGrid.of(context);
+    final grid = CineGrid.page(context);
     final wide = MediaQuery.sizeOf(context).width >= 600;
     final desk = MediaQuery.sizeOf(context).width >= 900;
     final admin = _admin;
@@ -347,7 +347,7 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen> with SingleTicker
         disabledReason: live ? null : 'Needs a connection.',
       );
       return Padding(
-        padding: EdgeInsets.fromLTRB(grid.left, 0, grid.right, c.space4),
+        padding: EdgeInsets.fromLTRB(grid.left, c.space4, grid.right, c.space4),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (wide)
             Wrap(spacing: c.space3, runSpacing: c.space2, children: [checkBtn, markBtn])

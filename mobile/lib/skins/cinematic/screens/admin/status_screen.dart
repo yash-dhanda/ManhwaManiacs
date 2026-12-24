@@ -15,6 +15,7 @@ import 'package:manhwamaniacs/skins/cinematic/primitives/cine_masthead.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_notice.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_progress.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_pull_to_reprint.dart';
+import 'package:manhwamaniacs/skins/cinematic/primitives/layout/cine_grid.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/toasts.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/admin/backend_card.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/admin/checker_card.dart';
@@ -103,8 +104,7 @@ class _StatusScreenState extends ConsumerState<StatusScreen> {
     final auth = ref.watch(authControllerProvider);
     final admin = auth is AuthAuthenticated && auth.user.isAdmin;
     final resolving = auth is AuthUnknown;
-    final wide = MediaQuery.sizeOf(context).width >= 600;
-    final side = wide ? c.space8 : c.space4;
+    final side = CineGrid.of(context).left;
 
     Widget masthead(double top, {Widget? actions}) => Padding(
           padding: EdgeInsets.fromLTRB(side, top + c.space6, side, 0),

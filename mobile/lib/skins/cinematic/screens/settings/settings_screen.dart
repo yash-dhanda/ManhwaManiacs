@@ -13,6 +13,7 @@ import 'package:manhwamaniacs/skins/cinematic/icons/icon_roles.g.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_masthead.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_pull_to_reprint.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_search_field.dart';
+import 'package:manhwamaniacs/skins/cinematic/primitives/layout/cine_grid.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/rows/cine_row.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/settings/pages/licenses_page.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/settings/section_pane.dart';
@@ -145,7 +146,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final sections = visibleSettingsSections(env);
     final width = MediaQuery.sizeOf(context).width;
     final two = width >= 900;
-    final side = width >= 600 ? c.space8 : c.space4;
+    final side = CineGrid.of(context).left;
     final footer = Padding(
       padding: EdgeInsets.only(top: c.space6),
       child: CineRoleText(settingsFooter(), c.typeCaption, color: c.colorInk60),

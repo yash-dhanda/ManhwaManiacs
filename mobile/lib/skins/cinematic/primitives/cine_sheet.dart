@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
@@ -158,7 +160,7 @@ class _CineSheetState extends State<CineSheet> with SingleTickerProviderStateMix
     final size = MediaQuery.sizeOf(context);
     final topMax = size.height * 0.92;
     final live = widget.livePreview;
-    final inset = MediaQuery.viewPaddingOf(context).bottom + MediaQuery.viewInsetsOf(context).bottom;
+    final inset = math.max(MediaQuery.viewPaddingOf(context).bottom, MediaQuery.viewInsetsOf(context).bottom);
 
     Widget body = switch (widget.state) {
       CineSheetState.ready => widget.child,
@@ -177,6 +179,8 @@ class _CineSheetState extends State<CineSheet> with SingleTickerProviderStateMix
           primary: widget.onRetry == null ? null : CineNoticeAction('Retry', widget.onRetry!),
         ),
     };
+    // The sheet clears the notch and the home bar itself: a list inside it must not add them again.
+    body = MediaQuery(data: MediaQuery.of(context).copyWith(padding: EdgeInsets.zero), child: body);
     body = NotificationListener<ScrollNotification>(
       onNotification: _onScroll,
       child: SingleChildScrollView(

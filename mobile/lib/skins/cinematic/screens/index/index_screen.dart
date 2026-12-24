@@ -31,6 +31,7 @@ import 'package:manhwamaniacs/skins/cinematic/overlays/whats_new_sheet.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_badge.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_content_mode.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_masthead.dart';
+import 'package:manhwamaniacs/skins/cinematic/primitives/layout/cine_grid.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/streak_flame.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/index/index_row.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/index/index_section.dart';
@@ -214,7 +215,7 @@ class _IndexScreenState extends ConsumerState<IndexScreen> {
       body: Builder(
         builder: (context) {
           final wide = MediaQuery.sizeOf(context).width;
-          final side = wide >= 600 ? c.space8 : c.space4;
+          final side = CineGrid.of(context).left;
           final two = wide >= 900;
           return SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(side, CineScaffoldScope.topExtentOf(context) + c.space6, side, c.space12),

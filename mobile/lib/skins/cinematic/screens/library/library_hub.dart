@@ -168,7 +168,7 @@ class _LibraryHubState extends ConsumerState<LibraryHub> with TickerProviderStat
     final c = context.cine;
     final mq = MediaQuery.of(context);
     final wide = mq.size.width >= 600;
-    final grid = CineGrid.of(context);
+    final grid = CineGrid.page(context);
     final lineH = CineText.style(context, c.typeTitle).height! * (CineText.style(context, c.typeTitle).fontSize ?? 16);
     Widget scroll = CustomScrollView(
       controller: widget.scrollController,
@@ -451,7 +451,8 @@ class _HubTabRowState extends ConsumerState<HubTabRow> with SingleTickerProvider
           return Container(
             key: _keys[t.index],
             constraints: const BoxConstraints(minHeight: 48),
-            padding: EdgeInsets.symmetric(horizontal: c.space4),
+            // The first label starts on the page margin, in line with the title above it.
+            padding: EdgeInsets.only(left: t.index == 0 ? CineGrid.page(context).left : c.space4, right: c.space4),
             transform: st.pressed ? Matrix4.translationValues(0, 1, 0) : null,
             child: Center(
               widthFactor: 1,

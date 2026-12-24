@@ -18,6 +18,7 @@ import 'package:manhwamaniacs/skins/cinematic/primitives/cine_contents_tabs.dart
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_masthead.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_notice.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_progress.dart';
+import 'package:manhwamaniacs/skins/cinematic/primitives/layout/cine_grid.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/rows/cine_row.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/discover/dialogue/scan/dialogue_scan_block.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/downloads/activity_block.dart';
@@ -145,8 +146,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> with SingleTi
       if (v != null) _watchTransitions(v);
     });
     _order = [for (final g in shelf.valueOrNull ?? const <DownloadedSeriesGroup>[]) SavedLibrary.keyOf(g)];
-    final wide = MediaQuery.sizeOf(context).width >= 600;
-    final side = wide ? c.space8 : c.space4;
+    final side = CineGrid.of(context).left;
     final noun = deviceNounOf(context);
 
     Widget masthead(double top) => Padding(

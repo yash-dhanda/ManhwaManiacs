@@ -123,7 +123,7 @@ class _NumbersScreenState extends ConsumerState<NumbersScreen>
   @override
   Widget build(BuildContext context) {
     final t = context.cine;
-    final grid = CineGrid.of(context);
+    final grid = CineGrid.page(context);
     final pad = grid.left;
     final current = ref.watch(numbersStatisticsProvider(_range)).valueOrNull;
     final annual = ref.watch(annualIndexProvider).valueOrNull;
