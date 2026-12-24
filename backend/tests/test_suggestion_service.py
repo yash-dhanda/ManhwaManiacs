@@ -33,7 +33,7 @@ from tests._fakes import FakeBrowse
 
 SRC = "mangadex"
 SRC2 = "asurascans"
-ADULT_SRC = "allporncomicsco"
+ADULT_SRC = "manhwaclub"
 
 
 @pytest.fixture

@@ -138,7 +138,6 @@ def _cases():
     from connectors.comicasura import mappers as comicasura
     from connectors.asurascans import connector as asura
     from connectors.guazimanhua import mappers as guazi
-    from connectors.hentaihand import mappers as hentaihand
     from connectors.mangabuddy import mappers as buddy
     from connectors.mangadex import connector as dex
     from connectors.mangatown import mappers as town
@@ -181,7 +180,6 @@ def _cases():
         ("comicasura", "bookmark", "popular", lambda s: comicasura.listing_path(1, sort=s)),
         ("guazimanhua", "update", "latest", lambda s: guazi.browse_params(s, 1)),
         ("guazimanhua", "hits", "popular", lambda s: guazi.browse_params(s, 1)),
-        ("hentaihand", "popularity", "popular", lambda s: hentaihand.browse_params(s, 1)),
         ("mangabuddy", "newest", "new", buddy.explicit_sort),
         ("comicland", "latest", "new", captured_request("comicland")),
         ("fanfox", "news", "new", lambda s: fanfox.listing_path(2, sort=s)),
