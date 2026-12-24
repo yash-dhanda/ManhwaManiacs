@@ -149,6 +149,7 @@ _RELEASE_NOTES: list[ChangelogEntry] = [
             "Downloads: choose 20 (the new default) or 50 chapters at once, pages arrive without waiting for the slowest one, the screen stays on while a download runs, and opening Control Centre no longer pauses it",
             "Sources: covers and pages load again on MangaBuddy, BeeHentai, HentaiFox, HentaiRox, APComics, CoComic, GedeComix, AllPornComic, ManhuaHot, ManhwaTop, FanFox, MangaTown, Tapas and ManhwaWeb",
             "Six sources that no longer work were removed: ManhwaNex, S2Manga, Manga18x, Manga18Free, HentaiHand and AllPornComics (.co)",
+            "Cinematic look on iPhone: nothing hides behind the Dynamic Island in the readers or with the phone held sideways, the keyboard no longer covers what you type into, chapter number boxes have a return key, and long titles use the free space beside them",
         ],
     ),
     ChangelogEntry(
