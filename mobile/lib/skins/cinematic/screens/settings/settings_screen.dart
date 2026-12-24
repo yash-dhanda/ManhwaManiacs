@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -103,6 +104,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       clientDownloads: caps.clientDownloads,
       tablet: MediaQuery.sizeOf(context).shortestSide >= 600,
       android: Theme.of(context).platform == TargetPlatform.android,
+      ios: !kIsWeb && Theme.of(context).platform == TargetPlatform.iOS,
       mature: ref.watch(matureGateOpenProvider),
       widget: ref.watch(readingWidgetAvailableProvider).valueOrNull ?? false,
     );
