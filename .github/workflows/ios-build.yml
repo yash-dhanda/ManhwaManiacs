@@ -131,6 +131,7 @@ jobs:
         run: |
           cd build/ios/iphoneos
           mkdir -p Payload
+          "$GITHUB_WORKSPACE/mobile/ios/sign-for-sideload.sh" Runner.app
           cp -r Runner.app Payload/Runner.app
           zip -r9 ManhwaManiacs.ipa Payload
 
