@@ -40,7 +40,27 @@ void main() {
     final pass = t.widget<TextField>(find.byType(TextField).at(1));
     expect(pass.autofillHints, contains(AutofillHints.password));
     expect(pass.textInputAction, TextInputAction.go);
-    expect(FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<EditableText>(), isNotNull, reason: 'the username is focused');
+    expect(FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<EditableText>(), isNull, reason: 'no keyboard over the form on a phone');
+  });
+
+  testWidgets('a tablet starts in the username', (t) async {
+    await pumpAuth(t, size: const Size(834, 1194));
+    await settle(t, 200);
+    expect(FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<EditableText>(), isNotNull);
+  });
+
+  testWidgets('with the keyboard up nothing is pinned over the form, and Create one is a scroll away', (t) async {
+    await pumpAuth(t, size: const Size(440, 956));
+    await settle(t, 200);
+    expect(find.ancestor(of: find.text('Create one'), matching: find.byType(SingleChildScrollView)), findsNothing);
+    t.view.viewInsets = const FakeViewPadding(bottom: 336);
+    addTearDown(t.view.resetViewInsets);
+    await t.pump();
+    expect(find.ancestor(of: find.text('Create one'), matching: find.byType(SingleChildScrollView)), findsOneWidget);
+    expect(t.getRect(find.byType(SingleChildScrollView).first).bottom, 956 - 336);
+    await t.ensureVisible(find.text('Sign in'));
+    await t.pump();
+    expect(find.text('Sign in').hitTestable(), findsOneWidget);
   });
 
   testWidgets('Create one is hidden when registration is closed', (t) async {
@@ -64,6 +84,8 @@ void main() {
   testWidgets('Tab walks username, password, Show, switch, Sign in, Create one in order', (t) async {
     await pumpAuth(t);
     await settle(t, 200);
+    await t.tap(find.byType(TextField).at(0));
+    await t.pump();
     final order = <FocusNode?>[FocusManager.instance.primaryFocus];
     for (var i = 0; i < 5; i++) {
       await t.sendKeyEvent(LogicalKeyboardKey.tab);
