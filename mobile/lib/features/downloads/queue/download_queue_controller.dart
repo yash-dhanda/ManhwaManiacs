@@ -1621,16 +1621,16 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
     return _ChapterOutcome.failed;
   }
 
-  /// Fetches every page in [pages] not already on disk, [kPageFetchConcurrency]
-  /// at a time, re-checking the free-space floor, the storage cap, a user
-  /// pause and a cancel between chunks so a single oversized chapter can
-  /// genuinely stop mid-download. Returns a stop outcome when it had to bail
+  /// Fetches every page in [pages] not already on disk, at most
+  /// [kPageFetchConcurrency] at a time, re-checking a user pause and a cancel
+  /// before each page, and the free-space floor and storage cap every few, so
+  /// a single oversized chapter can genuinely stop mid-download. Returns a stop outcome when it had to bail
   /// early, or `null` to mean "kept going / finished" — the caller then checks
   /// page completeness.
   ///
   /// [kPageFetchConcurrency] is what this chapter *asks* for; the shared
   /// [DownloadRequestGate] is what it gets. Every sibling chapter runs this
-  /// same loop, so the chunk size stays a per-chapter shape while the gate
+  /// same loop, so the window stays a per-chapter shape while the gate
   /// keeps the sum of them at [kQueueRequestConcurrency].
   Future<_ChapterOutcome?> _fetchMissingPages(
     DownloadsStore store,
@@ -1644,53 +1644,65 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
     var done = pages.length - missing.length;
     _reportPageProgress(rowId, done: done, total: pages.length, lead: reportsProgress);
 
-    for (var i = 0; i < missing.length; i += kPageFetchConcurrency) {
-      final stop = await _pageStop(rowId);
-      if (stop != null) return stop;
-
-      final chunk = missing.skip(i).take(kPageFetchConcurrency);
-      await Future.wait(
-        chunk.map((page) async {
-          final savedBytes = await _fetchOnePageWithRetry(
-            store,
+    // A rolling window: each lane takes the next page the moment its own lands. Fetching in fixed chunks made every
+    // chunk wait for its slowest page, with the other lanes idle.
+    final next = missing.iterator;
+    var started = 0;
+    _ChapterOutcome? stop;
+    Future<void> lane() async {
+      while (stop == null) {
+        // The flags are free; the disk and cap checks are a platform call and a query, so once per window of pages.
+        final reason = started++ % kPageFetchConcurrency == 0 ? await _pageStop(rowId) : _pageStopFlag(rowId);
+        if (reason != null) stop ??= reason;
+        if (stop != null || !next.moveNext()) return;
+        final page = next.current;
+        final savedBytes = await _fetchOnePageWithRetry(
+          store,
+          rowId,
+          number: page.number,
+          url: page.url,
+        );
+        // Only a page actually on disk moves the bar — a page that
+        // exhausted its retries must not read as progress.
+        if (savedBytes > 0) {
+          done++;
+          _reportPageProgress(
             rowId,
-            number: page.number,
-            url: page.url,
+            done: done,
+            total: pages.length,
+            addBytes: savedBytes,
+            lead: reportsProgress,
           );
-          // Only a page actually on disk moves the bar — a page that
-          // exhausted its retries must not read as progress.
-          if (savedBytes > 0) {
-            done++;
-            _reportPageProgress(
-              rowId,
-              done: done,
-              total: pages.length,
-              addBytes: savedBytes,
-              lead: reportsProgress,
-            );
-          }
-        }),
-      );
-      // A rate-limit wait that a stop condition cut short left its pages missing: say why, rather than letting the
-      // chapter count it as a failed try.
-      if (_rateLimitedUntil != null) {
-        final stopped = await _pageStop(rowId);
-        if (stopped != null) return stopped;
+        }
       }
     }
-    return null;
+
+    await Future.wait([
+      for (var i = 0; i < kPageFetchConcurrency && i < missing.length; i++) lane(),
+    ]);
+    // A rate-limit wait that a stop condition cut short left its pages missing: say why, rather than letting the
+    // chapter count it as a failed try.
+    if (stop == null && _rateLimitedUntil != null) return _pageStop(rowId);
+    return stop;
   }
 
   /// The reason the pages of [rowId] must not be fetched right now, or null.
   Future<_ChapterOutcome?> _pageStop(int rowId) async {
+    final flagged = _pageStopFlag(rowId);
+    if (flagged != null) return flagged;
+    if (await _isBelowFreeSpaceFloor()) return _ChapterOutcome.pausedFloor;
+    if (await _isAtOrOverCap()) return _ChapterOutcome.pausedCap;
+    return null;
+  }
+
+  /// The part of [_pageStop] that needs no I/O.
+  _ChapterOutcome? _pageStopFlag(int rowId) {
     if (_cancelledRowIds.contains(rowId)) return _ChapterOutcome.cancelled;
     if (_userPaused) return _ChapterOutcome.pausedUser;
     if (_disposed) return _ChapterOutcome.pausedBackground;
     // Backgrounding pauses "before the next network call" (see setForeground): pages already on disk
     // stay, and the next pass after the app returns fetches the rest.
     if (!_foreground) return _ChapterOutcome.pausedBackground;
-    if (await _isBelowFreeSpaceFloor()) return _ChapterOutcome.pausedFloor;
-    if (await _isAtOrOverCap()) return _ChapterOutcome.pausedCap;
     return null;
   }
 

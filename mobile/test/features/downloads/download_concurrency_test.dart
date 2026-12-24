@@ -285,7 +285,7 @@ void main() {
 
       expect(
         container.read(downloadConcurrencyProvider),
-        DownloadConcurrency.ten,
+        DownloadConcurrency.twenty,
       );
 
       await container
@@ -309,8 +309,8 @@ void main() {
     });
 
     test('an unreadable or absent value falls back to the default', () {
-      expect(DownloadConcurrency.fromWire(null), DownloadConcurrency.ten);
-      expect(DownloadConcurrency.fromWire('nine'), DownloadConcurrency.ten);
+      expect(DownloadConcurrency.fromWire(null), DownloadConcurrency.twenty);
+      expect(DownloadConcurrency.fromWire('nine'), DownloadConcurrency.twenty);
       expect(DownloadConcurrency.one.chapters, 1);
       expect(DownloadConcurrency.three.chapters, 3);
     });
