@@ -51,7 +51,7 @@ jobs:
       - name: Package
         run: |
           cd build/ios/iphoneos
-          "$GITHUB_WORKSPACE/mobile/ios/sign-for-sideload.sh" Runner.app
+          bash "$GITHUB_WORKSPACE/mobile/ios/sign-for-sideload.sh" Runner.app
           /usr/libexec/PlistBuddy -c "Print" Runner.app/PlugIns/ManiacsWidgets.appex/Info.plist
           mkdir -p Payload && cp -r Runner.app Payload/Runner.app
           zip -qr9 ManhwaManiacs.ipa Payload
