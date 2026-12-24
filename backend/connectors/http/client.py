@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+import urllib.parse
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -13,6 +14,7 @@ from typing import Any
 import httpx
 
 from connectors.http import egress
+from connectors.http.browser_transport import BrowserFallbackTransport
 from connectors.http.pacing import Cooldown, retry_after_seconds
 from connectors.http.redirect_policy import (
     allowed_redirect_hosts,
@@ -183,6 +185,25 @@ class _DeadlineStream(httpx.SyncByteStream):
         self._inner.close()
 
 
+def ascii_headers(headers: dict[str, str] | None) -> dict[str, str] | None:
+    """``headers`` with any non-ASCII value percent-encoded, or ``None`` if empty.
+
+    A ``Referer`` built from a series key can hold emoji or kana, and httpx
+    encodes header values as ASCII: it raised ``UnicodeEncodeError``, which is
+    not an HTTP error, so the series page answered 500 (222 times in one week
+    on apcomics). ``safe`` keeps every ASCII character, so a value that was
+    already valid goes out unchanged.
+    """
+    if not headers:
+        return None
+    return {
+        name: value
+        if value.isascii()
+        else urllib.parse.quote(value, safe="".join(map(chr, range(33, 127))))
+        for name, value in headers.items()
+    }
+
+
 class SyncConnectorHttpClient:
     """Sync HTTP client with retries for connector implementations."""
 
@@ -241,9 +262,10 @@ class SyncConnectorHttpClient:
             headers=request_headers,
             follow_redirects=True,
             event_hooks={"response": [self._guard_redirect, self._bound_body]},
-            # Only for a source routed through the alternate egress; an
-            # explicit proxy also overrides the HTTPS_PROXY environment.
-            **egress.httpx_kwargs(),
+            # A source routed through the alternate egress gets its proxy (which
+            # also overrides the HTTPS_PROXY environment); every other one gets
+            # the transport that retries a Cloudflare refusal as a browser.
+            **(egress.httpx_kwargs() or {"transport": BrowserFallbackTransport()}),
         )
 
     def _guard_redirect(self, response: httpx.Response) -> None:
@@ -484,7 +506,7 @@ class SyncConnectorHttpClient:
             self._rate_limit()
             try:
                 response = self._client.post(
-                    path, data=data or {}, headers=extra_headers or None
+                    path, data=data or {}, headers=ascii_headers(extra_headers)
                 )
                 if response.status_code in RETRYABLE_STATUS:
                     raise ConnectorHttpError(

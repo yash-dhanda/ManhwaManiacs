@@ -12,6 +12,7 @@ from urllib.parse import urljoin
 from curl_cffi.requests import Session
 
 from connectors.http.client import (
+    ascii_headers,
     RETRYABLE_STATUS,
     ConnectorHttpError,
     ResponseTooLargeError,
@@ -239,7 +240,7 @@ class DdgSyncHttpClient:
         headers.setdefault("Accept", "application/json, text/javascript, */*; q=0.01")
         headers.setdefault("X-Requested-With", "XMLHttpRequest")
         if extra_headers:
-            headers.update(extra_headers)
+            headers.update(ascii_headers(extra_headers) or {})
 
         for attempt in range(self._max_retries):
             self._rate_limit()
@@ -296,7 +297,7 @@ class DdgSyncHttpClient:
         headers.setdefault("Accept", "application/json, text/javascript, */*; q=0.01")
         headers.setdefault("X-Requested-With", "XMLHttpRequest")
         if extra_headers:
-            headers.update(extra_headers)
+            headers.update(ascii_headers(extra_headers) or {})
 
         for attempt in range(self._max_retries):
             self._rate_limit()
@@ -348,7 +349,7 @@ class DdgSyncHttpClient:
         headers = dict(self._headers)
         headers["Accept"] = "application/json, text/plain, */*"
         if extra_headers:
-            headers.update(extra_headers)
+            headers.update(ascii_headers(extra_headers) or {})
 
         for attempt in range(self._max_retries):
             self._rate_limit()
@@ -416,7 +417,7 @@ class DdgSyncHttpClient:
         headers = dict(self._headers)
         headers["Accept"] = "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"
         if extra_headers:
-            headers.update(extra_headers)
+            headers.update(ascii_headers(extra_headers) or {})
 
         for attempt in range(self._max_retries):
             self._rate_limit()

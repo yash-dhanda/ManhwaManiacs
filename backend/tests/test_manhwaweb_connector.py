@@ -107,7 +107,7 @@ def test_series_chapters_pages_and_find_page(connector: ManhwaWebConnector):
     fake, calls = _route(
         {
             "/manhwa/see/countryside_1681701042099": _load("series_countryside.json"),
-            "/chapters/see/countryside_1681701042099-12_01": _load("chapter_countryside_12.json"),
+            "/chapters/see_new/countryside_1681701042099-12_01": _load("chapter_countryside_12.json"),
         }
     )
     with patch.object(connector._http, "get_json_value", side_effect=fake):
@@ -166,8 +166,8 @@ def test_failures_return_empty(connector: ManhwaWebConnector):
 
 
 def test_empty_page_list_is_not_cached(connector: ManhwaWebConnector):
-    empty = {"chapter": {"chapter": 1, "img": []}}
-    fake, calls = _route({"/chapters/see/x_1-1": empty})
+    empty = {"chapter": 1, "img": []}
+    fake, calls = _route({"/chapters/see_new/x_1-1": empty})
     with patch.object(connector._http, "get_json_value", side_effect=fake):
         assert connector.get_chapter_pages("x_1-1") == []
         assert connector.get_chapter_pages("x_1-1") == []

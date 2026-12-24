@@ -10,6 +10,7 @@ from urllib.parse import urljoin
 from curl_cffi.requests import Session
 
 from connectors.http.client import (
+    ascii_headers,
     RETRYABLE_STATUS,
     ConnectorHttpError,
     ResponseTooLargeError,
@@ -174,7 +175,7 @@ class CfSyncHttpClient:
         last_error: Exception | None = None
         headers = dict(self._headers)
         if extra_headers:
-            headers.update(extra_headers)
+            headers.update(ascii_headers(extra_headers) or {})
 
         for attempt in range(self._max_retries):
             self._rate_limit()
@@ -238,7 +239,7 @@ class CfSyncHttpClient:
         headers = dict(self._headers)
         headers["Accept"] = "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"
         if extra_headers:
-            headers.update(extra_headers)
+            headers.update(ascii_headers(extra_headers) or {})
 
         for attempt in range(self._max_retries):
             self._rate_limit()

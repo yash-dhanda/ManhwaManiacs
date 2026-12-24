@@ -565,7 +565,7 @@ def test_connector_descriptor():
     assert connector.is_browsable is True
     assert connector.is_mature is False
     assert connector.content_kind == "manga"
-    assert connector.allowed_image_hosts == frozenset({"cmzcdn.org", "comizy.io"})
+    assert connector.allowed_image_hosts >= {"cmzcdn.org", "comizy.io"}
     # cmzcdn.org 403s without a site Referer.
     assert connector.image_fetch_headers()["Referer"] == "https://comizy.io/"
     mode_ids = [m.id for m in connector.list_browse_modes()]

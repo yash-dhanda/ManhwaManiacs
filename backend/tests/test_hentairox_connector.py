@@ -77,7 +77,7 @@ def test_series_chapters_and_mixed_extension_pages(connector: HentaiRoxConnector
     def fake_fetch(path: str) -> str:
         if path == "/gallery/862607/":
             return detail
-        if path == "/view/862607/343/":
+        if path == "/g/862607/343/":
             return reader
         raise AssertionError(f"unexpected path {path}")
 

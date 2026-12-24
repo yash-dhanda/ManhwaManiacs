@@ -77,8 +77,21 @@ class MadaraHtml:
             re.I,
         )
         self._card_img_tag = re.compile(r"<img\b[^>]*>", re.I)
+        # Tile themes wrap the label in markup, so the name is only in ``title``.
+        self._chapter_link_titled = re.compile(
+            rf'<a[^>]+href="(?:https?://[^"]+)?/{seg}/([^"]+?)/?"[^>]*title="([^"]+)"',
+            re.I,
+        )
+        # Child themes that replaced the stock grid: cocomic, gedecomix.
+        self._theme_card_split = re.compile(
+            r'(?=<article class="(?:asura-card|mc-card)[" ])', re.I
+        )
+        self._theme_card_link = re.compile(
+            rf'href="(?:https?://[^"]+)?/{seg}/([^"/]+)/"', re.I
+        )
+        self._theme_card_title = re.compile(r'(?:aria-label|alt)="([^"]+)"', re.I)
         self._chapter_link = re.compile(
-            r'<li class="wp-manga-chapter[^"]*">.*?'
+            r'<li class="wp-manga-chapter[^"]*"[^>]*>.*?'
             rf'<a[^>]+href="(?:https?://[^"]+)?/{seg}/([^"]+?)/?"[^>]*>\s*([^<]+)</a>',
             re.S | re.I,
         )
@@ -88,7 +101,7 @@ class MadaraHtml:
             re.S | re.I,
         )
         self._chapter_img_tag = re.compile(
-            r"<img\b[^>]*wp-manga-chapter-img[^>]*>", re.I
+            r"<img\b[^>]*(?:wp-manga-chapter-img|asura-webtoon-slice|mc-rpage__img)[^>]*>", re.I
         )
         self._img_data_src = re.compile(r"""data-src=['"]\s*([^'"]+?)\s*['"]""", re.I)
         self._img_src = re.compile(r"""(?<!-)src=['"]\s*([^'"]+?)\s*['"]""", re.I)
@@ -156,7 +169,9 @@ class MadaraHtml:
         self, html_text: str, *, page: int, page_size: int | None = None
     ) -> PaginatedSeriesList:
         size = page_size or self._cfg.page_size
-        items = self._parse_cards(html_text, self._browse_card_split, "page-item-detail")
+        items = self._parse_cards(
+            html_text, self._browse_card_split, "page-item-detail"
+        ) or self._parse_theme_cards(html_text)
         total_pages = self._extract_total_pages(html_text, page)
         total = total_pages * size
         if page == total_pages:
@@ -359,14 +374,23 @@ class MadaraHtml:
 
         keys: dict[str, tuple[int, int, int]] = {}
         for block in re.findall(
-            r'<li class="wp-manga-chapter[^"]*">.*?</li>', html_text, re.S | re.I
+            r'<li class="wp-manga-chapter[^"]*"[^>]*>.*?</li>', html_text, re.S | re.I
         ):
-            link = self._chapter_link.search(block)
+            link = self._chapter_link.search(block) or self._chapter_link_titled.search(block)
             if link:
                 _add(link.group(1), link.group(2), block)
         if not chapters:
             for chapter_id, title in self._chapter_item_link.findall(html_text):
                 _add(chapter_id, title)
+        if not chapters:
+            # A child theme with its own markup still links every chapter under
+            # the series URL; the slug is all the name that can be relied on.
+            for chapter_id in re.findall(
+                rf'href="(?:https?://[^"/]+)?/{self._seg}/({re.escape(series_id)}/[^"/#?]+)/"',
+                html_text,
+                re.I,
+            ):
+                _add(chapter_id, chapter_id.rsplit("/", 1)[-1].replace("-", " ").title())
         # Pages list newest first. Reversing before the stable sort makes a
         # chapter whose key ties (or cannot be read) land oldest-first too,
         # which is the order every connector returns.
@@ -546,6 +570,23 @@ class MadaraHtml:
             if url:
                 return url
         return None
+
+    def _parse_theme_cards(self, html_text: str) -> list[Series]:
+        """Listing cards of a child theme that dropped ``page-item-detail``."""
+        found: dict[str, Series] = {}
+        for segment in self._theme_card_split.split(html_text)[1:]:
+            link = self._theme_card_link.search(segment)
+            title = self._theme_card_title.search(segment)
+            if link is None or title is None or link.group(1) in found:
+                continue
+            slug = link.group(1)
+            found[slug] = Series(
+                id=slug,
+                title=self._clean_text(title.group(1)),
+                cover_url=self._card_cover_url(segment),
+                canonical_path=self.series_id_to_path(slug),
+            )
+        return list(found.values())
 
     def _parse_cards(
         self, html_text: str, split_re: re.Pattern[str], marker: str
