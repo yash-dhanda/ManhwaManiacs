@@ -338,7 +338,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
     // and the gate, so it cannot be set against this total.
     final healthy = all.where((s) => s.health?.status.name == 'ok').length;
     final deck =
-        '${all.length} sources · $healthy healthy · ${pinnedRows.length} pinned';
+        '${all.length} ${all.length == 1 ? 'source' : 'sources'} · $healthy healthy · ${pinnedRows.length} pinned';
     const pinReason =
         "Pinned sources couldn't be loaded, so pinning is off until they are.";
 
@@ -400,11 +400,12 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                         trigger: SetTrigger.mount,
                       ),
                   ),
+                  const SizedBox(height: CineSpace.s2),
                   Text(
                     deck,
                     style: cineText(context, t.typeDeck, color: t.colorInk60),
                   ),
-                  const SizedBox(height: CineSpace.s2),
+                  const SizedBox(height: CineSpace.s4),
                   const DrawnRule(),
                 ],
               ),

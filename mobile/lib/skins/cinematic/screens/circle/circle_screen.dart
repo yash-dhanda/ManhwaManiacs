@@ -131,7 +131,7 @@ class _CircleScreenState extends ConsumerState<CircleScreen> with SingleTickerPr
   @override
   Widget build(BuildContext context) {
     final t = context.cine;
-    final grid = CineGrid.of(context);
+    final grid = CineGrid.page(context);
     final pad = grid.left;
     final membersAsync = ref.watch(circleMembersProvider);
     final members = membersAsync.valueOrNull;

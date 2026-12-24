@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -225,7 +226,13 @@ class _CineShellState extends ConsumerState<CineShell> with WidgetsBindingObserv
           ),
         ),
       Positioned.fill(
-        child: MediaQuery.removePadding(context: context, removeBottom: true, child: shell),
+        child: MediaQuery(
+          data: mq.removePadding(removeBottom: true).copyWith(
+                // The keyboard covers the tab bar first: a page only loses what reaches above it.
+                viewInsets: mq.viewInsets.copyWith(bottom: math.max(0, mq.viewInsets.bottom - CineThumbIndex.height - mq.viewPadding.bottom)),
+              ),
+          child: shell,
+        ),
       ),
     ],);
 

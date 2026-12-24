@@ -185,6 +185,7 @@ class ShelfGalley extends StatelessWidget {
       final g = ShelfGeometry.of(context, density);
       final n = density == ShelfDensity.compact ? 24 : 12;
       body = GridView.builder(
+        padding: EdgeInsets.zero, // else the page's top inset opens a gap above the covers
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         gridDelegate: g.delegate,

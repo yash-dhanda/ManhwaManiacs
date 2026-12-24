@@ -23,6 +23,17 @@ abstract final class CineGrid {
     return resolve(mq.size.width, viewLeft: mq.viewPadding.left, viewRight: mq.viewPadding.right);
   }
 
+  /// The grid of a page in the scaffold's centred 720 px column, for screens that measure above the scaffold:
+  /// what the column leaves at each side already clears the notch.
+  static CineGridSpec page(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final outside = columnMargin(mq.size.width);
+    return resolve(mq.size.width, viewLeft: mq.viewPadding.left - outside, viewRight: mq.viewPadding.right - outside);
+  }
+
+  /// The empty width at each side of the centred column.
+  static double columnMargin(double width) => width > 720 ? (width - 720) / 2 : 0;
+
   static CineGridSpec resolve(double width, {double viewLeft = 0, double viewRight = 0}) {
     final tablet = width >= 600;
     final margin = tablet ? 32.0 : 16.0;

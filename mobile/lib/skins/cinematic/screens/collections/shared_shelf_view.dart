@@ -117,7 +117,7 @@ class _SharedShelfViewState extends ConsumerState<SharedShelfView> {
   @override
   Widget build(BuildContext context) {
     final c = context.cine;
-    final grid = CineGrid.of(context);
+    final grid = CineGrid.page(context);
     final base = ref.watch(apiBaseUrlProvider);
     final me = ref.watch(activeProfileProvider)?.id;
     final rows = widget.detail.series;
@@ -165,6 +165,7 @@ class _SharedShelfViewState extends ConsumerState<SharedShelfView> {
               child: rows.isEmpty
                   ? CineNotice(key: const Key('shared-empty'), tone: CineNoticeTone.empty, kicker: 'EMPTY SHELF', headline: 'This shelf is empty.', deck: canAdd ? null : 'Nothing has been added to it yet.', primary: canAdd ? CineNoticeAction('Add series', () => unawaited(_add())) : null)
                   : GridView.builder(
+                      padding: EdgeInsets.zero, // else the page's top inset opens a gap above the covers
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       gridDelegate: geo.delegate,

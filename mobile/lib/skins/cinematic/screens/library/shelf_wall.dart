@@ -111,10 +111,10 @@ class ShelfGeometry {
     final c = context.cine;
     final width = MediaQuery.sizeOf(context).width;
     final wide = width >= 600;
-    final grid = CineGrid.of(context);
+    final grid = CineGrid.page(context);
     final perRow = perRowFor(width, density);
     final gap = wide ? 12.0 : 8.0;
-    final content = width - grid.left - grid.right; // posters sit on the page gutter
+    final content = math.min(width, 720) - grid.left - grid.right; // the centred column; posters sit on the page gutter
     final cell = (content - gap * (perRow - 1)) / perRow;
     final lines = CineReflow.of(context).railCompact ? 2 : 1;
     final caption = density == ShelfDensity.compact ? 0.0 : 8 + lines * roleLineHeight(context, c.typeTitle) + 2 + roleLineHeight(context, c.typeFolio) + 9; // 1 px over the measured lines: a scaled line can round up 0.2

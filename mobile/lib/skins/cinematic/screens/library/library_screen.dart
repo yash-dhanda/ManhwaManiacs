@@ -381,7 +381,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
     _rows = data?.rows ?? const [];
     _ensureNodes(_rows.length);
     final offline = data?.offline ?? false;
-    final grid = CineGrid.of(context);
+    final grid = CineGrid.page(context);
     final savedKeys = {
       for (final g in saved)
         if (g.chapters.any((c) => c.state == DownloadChapterState.complete)) '${g.sourceId} ${g.seriesKey}',

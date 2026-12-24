@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/ambient_scope.dart';
+import 'package:manhwamaniacs/skins/cinematic/primitives/layout/cine_grid.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/feature/feature_states.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/feature/manga/feature_hero.dart';
 import 'package:manhwamaniacs/skins/cinematic/tokens.g.dart';
@@ -35,7 +38,7 @@ class FeatureSpread extends StatelessWidget {
                   child: ColoredBox(
                     color: const Color.fromRGBO(0, 0, 0, 0.84),
                     child: Padding(
-                      padding: const EdgeInsets.all(24),
+                      padding: EdgeInsets.fromLTRB(math.max(24, CineGrid.of(context).left), 24, 24, 24),
                       // Foot-anchored; scrolls from its foot when a short screen (a landscape phone) is
                       // shorter than the text.
                       child: LayoutBuilder(
