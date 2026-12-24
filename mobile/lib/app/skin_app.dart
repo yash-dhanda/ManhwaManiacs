@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:manhwamaniacs/app/display/high_refresh_rate.dart';
 import 'package:manhwamaniacs/app/skin_boot_check.dart';
 import 'package:manhwamaniacs/app/switch_skin.dart';
+import 'package:manhwamaniacs/core/error/error_reporter.dart';
+import 'package:manhwamaniacs/core/network/interceptors/app_version_interceptor.dart';
 import 'package:manhwamaniacs/core/platform/app_icon_switcher.dart';
 import 'package:manhwamaniacs/features/downloads/providers/downloads_lifecycle_gate.dart';
 import 'package:manhwamaniacs/shared/providers/core_providers.dart';
@@ -23,9 +25,34 @@ class _SkinAppState extends ConsumerState<SkinApp> {
   @override
   void initState() {
     super.initState();
+    appErrorReporter
+      ..route = _currentPath
+      ..send = _sendErrors;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) SkinRestartTiming.logFirstFrame(ref.read(sharedPrefsProvider));
     });
+  }
+
+  String _currentPath() => mounted ? ref.read(skinRouterProvider).routerDelegate.currentConfiguration.uri.path : '';
+
+  Future<bool> _sendErrors(List<Map<String, Object>> errors) async {
+    if (!mounted || ref.read(authTokenStoreProvider).token == null) return false;
+    final dio = ref.read(dioProvider);
+    final skin = ref.read(skinIdProvider).name;
+    final version = await installedAppVersion() ?? '';
+    await dio.post<void>(
+      '/system/client-errors',
+      data: {'version': version, 'platform': ErrorReporter.platformLabel(), 'skin': skin, 'errors': errors},
+    );
+    return true;
+  }
+
+  @override
+  void dispose() {
+    // A restart mounts the new root first, which has already bound itself.
+    if (appErrorReporter.send == _sendErrors) appErrorReporter.send = null;
+    if (appErrorReporter.route == _currentPath) appErrorReporter.route = null;
+    super.dispose();
   }
 
   @override

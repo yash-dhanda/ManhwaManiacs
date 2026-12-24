@@ -15,6 +15,7 @@ import 'package:manhwamaniacs/core/diagnostics/debug_overlays.dart';
 import 'package:manhwamaniacs/core/error/app_error.dart';
 import 'package:manhwamaniacs/core/error/error_log.dart';
 import 'package:manhwamaniacs/core/error/fatal_error.dart';
+import 'package:manhwamaniacs/core/error/self_healing_error.dart';
 import 'package:manhwamaniacs/core/logging/app_logger.dart';
 import 'package:manhwamaniacs/features/auth/models/auth_state.dart';
 import 'package:manhwamaniacs/features/auth/providers/auth_controller.dart';
@@ -103,16 +104,9 @@ bool _benign(Object e) =>
     e is PlayerInterruptedException ||
     e.runtimeType.toString() == 'ClientException';
 
-/// Libraries whose errors come from a handler or a loader that threw while the screen itself stayed
-/// intact (a gesture callback, a late image error, a post-frame callback, a platform message).
-const _handlerLibraries = {
-  'image resource service',
-  'gesture',
-  'services library',
-  'scheduler library',
-  'foundation library',
-  'animation library',
-};
+/// The libraries that draw the screen. An error from anywhere else (a gesture callback, a late image,
+/// a plugin's own library name) came from a handler or a loader and left the screen intact.
+const _screenLibraries = {'widgets library', 'rendering library'};
 
 /// Whether a framework-reported error probably means the screen itself is broken: layout and paint
 /// failures, and non-build widgets-library errors. A `dispose` that throws leaves the tree fine.
@@ -120,7 +114,7 @@ bool _breaksTheScreen(FlutterErrorDetails d) {
   if (d.silent) return false;
   if (_benign(d.exception)) return false;
   final lib = d.library;
-  if (_handlerLibraries.contains(lib)) return false;
+  if (!_screenLibraries.contains(lib)) return false;
   if (_isBuildError(d)) return false;
   if (lib == 'widgets library' && (d.context?.toDescription().contains('finalizing the widget tree') ?? false)) return false;
   return true;
@@ -135,6 +129,30 @@ abstract final class _ErrorHooks {
   static ErrorWidgetBuilder? _builder;
   static FlutterExceptionHandler? _onError;
   static ui.ErrorCallback? _onDispatcherError;
+  static Timer? _recovery;
+  static bool _retried = false;
+
+  /// A layout or paint failure is usually of one frame, so the app is laid out again first and the
+  /// notice only covers a screen that fails a second time.
+  static void _screenBroke(FlutterErrorDetails details) {
+    if (_retried) {
+      _recovery?.cancel();
+      _recovery = null;
+      _retried = false;
+      appFatalError.value = FatalErrorReport(details.exception, details.stack);
+      return;
+    }
+    // Still waiting to retry: the same failure, reported by its other widgets.
+    if (_recovery != null) return;
+    _recovery = Timer(const Duration(milliseconds: 300), () {
+      _retried = true;
+      relayoutApp();
+      _recovery = Timer(const Duration(seconds: 2), () {
+        _recovery = null;
+        _retried = false;
+      });
+    });
+  }
 
   static void install({required bool release}) {
     _release = release;
@@ -145,20 +163,17 @@ abstract final class _ErrorHooks {
     if (release) {
       ErrorWidget.builder = (details) {
         appLogger.e('A widget failed to build', details.exception, details.stack);
-        return const CineBrokenPart();
+        return SelfHealingError(builder: (_, __) => const CineBrokenPart());
       };
     }
     final prevError = _onError;
     FlutterError.onError = (details) {
       appLogger.e('Flutter error', details.exception, details.stack);
-      // A widget that fails to build is already replaced by `CineBrokenPart`; the notice is for
-      // layout and paint failures and the other widget-tree errors. The rest is kept in the error
-      // log on the Diagnostics screen instead.
-      if (_release && _breaksTheScreen(details)) {
-        appFatalError.value = FatalErrorReport(details.exception, details.stack);
-      } else if (!_isBuildError(details)) {
-        appErrorLog.record(details.library ?? 'flutter', details.exception, details.stack);
-      }
+      // A widget that fails to build is already replaced in place; the notice is for layout and
+      // paint failures and the other widget-tree errors. Everything is kept in the error log on the
+      // Diagnostics screen.
+      appErrorLog.record(details.library ?? 'flutter', details.exception, details.stack);
+      if (_release && _breaksTheScreen(details)) _screenBroke(details);
       prevError?.call(details);
     };
     final prevDispatcher = _onDispatcherError;
@@ -175,6 +190,9 @@ abstract final class _ErrorHooks {
   static void uninstall() {
     if (--_users > 0) return;
     _users = 0;
+    _recovery?.cancel();
+    _recovery = null;
+    _retried = false;
     ErrorWidget.builder = _builder ?? ErrorWidget.builder;
     FlutterError.onError = _onError;
     PlatformDispatcher.instance.onError = _onDispatcherError;

@@ -53,6 +53,12 @@ void main() {
   testWidgets('with releaseErrorWidget a child that throws renders the CORRECTION line', (t) async {
     await _pump(t, release: true, page: const Scaffold(body: Column(children: [Text('above'), _Boom()])));
     expect(t.takeException(), isA<StateError>());
+    // Two quiet retries first.
+    expect(find.byType(CineBrokenPart), findsNothing);
+    await t.pump(const Duration(milliseconds: 250));
+    await t.pump(const Duration(milliseconds: 1100));
+    await t.pump();
+    t.takeException();
     expect(find.byType(CineBrokenPart), findsOneWidget);
     expect(find.text('CORRECTION · This part of the page broke.'), findsOneWidget);
     expect(find.text('above'), findsOneWidget);
@@ -155,8 +161,20 @@ void main() {
       await t.pumpWidget(const SizedBox());
     });
 
-    testWidgets('a rendering error still raises the notice, with its type beside the REF', (t) async {
+    testWidgets('one rendering error is retried by laying out again; the notice needs a second', (t) async {
       await _pump(t, release: true);
+      await report(t, details(StateError('layout'), 'rendering library'));
+      // The same broken frame, reported by its other widgets.
+      await report(t, details(StateError('layout 2'), 'rendering library'));
+      expect(appFatalError.value, isNull);
+      expect(appErrorLog.entries, hasLength(2));
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pump(const Duration(seconds: 3));
+      expect(appFatalError.value, isNull);
+      // Recovered: a failure much later starts over.
+      await report(t, details(StateError('later'), 'rendering library'));
+      expect(appFatalError.value, isNull);
+      await t.pump(const Duration(milliseconds: 400));
       await report(t, details(StateError('layout'), 'rendering library'));
       expect(appFatalError.value, isNotNull);
       await t.pump(const Duration(milliseconds: 2000));
