@@ -79,8 +79,30 @@ verify_backend(){
     echo "no backend interpreter at $PY_BIN (set MM_PY_BIN)" >&2
     exit 1
   fi
-  say "running the backend test suite (fail fast before a slow remote rebuild)"
-  ( cd "$REPO/backend" && "$PY_BIN" -m pytest -q -x --no-header )
+  # Every test file runs exactly once, split over parallel pytest processes: one
+  # process takes most of half an hour on a machine with 24 cores.
+  local parts="${MM_TEST_PARTS:-12}" logs i failed=0 pids=()
+  logs="$(mktemp -d)"
+  ( cd "$REPO/backend" && find tests -name 'test_*.py' | sort ) >"$logs/files"
+  say "running the backend test suite: $(wc -l <"$logs/files") files in $parts parts"
+  for ((i = 0; i < parts; i++)); do
+    ( cd "$REPO/backend" && awk -v n="$parts" -v i="$i" 'NR % n == i' "$logs/files" \
+        | xargs "$PY_BIN" -m pytest -q -x --no-header -p no:cacheprovider \
+            --basetemp="$logs/tmp$i" ) >"$logs/$i.log" 2>&1 &
+    pids+=($!)
+  done
+  for i in "${!pids[@]}"; do
+    if ! wait "${pids[$i]}"; then
+      failed=1
+      tail -40 "$logs/$i.log" >&2
+    fi
+  done
+  if [ "$failed" -ne 0 ]; then
+    echo "!! backend tests failed; nothing was deployed. Logs: $logs" >&2
+    exit 1
+  fi
+  grep -h ' passed' "$logs"/*.log
+  rm -rf "$logs"
   say "backend tests OK"
 }
 
