@@ -75,7 +75,8 @@ const Map<String, List<String>> _providersByService = {
   // is not listed: it reports a key and a counter, neither gated.
   'suggestion_service': ['suggestionsProvider'],
   'discover_feed': ['deckControllerProvider'],
-  'update_service': ['updatesProvider'],
+  // The titles an iPhone notice may show leave the phone's store with the same switch.
+  'update_service': ['updatesProvider', 'chapterNoticesSyncProvider'],
 };
 
 /// Downloads and narration saves are filtered by the gate on read (mobile-downloads), not by a

@@ -43,6 +43,8 @@ class AuthController extends Notifier<AuthState> {
   /// this process only, so it survives a skin restart (a new ProviderScope) but not a relaunch.
   static String? _sessionOnlyToken;
 
+  static bool get sessionOnly => _sessionOnlyToken != null;
+
   @visibleForTesting
   static void forgetSessionOnlyToken() => _sessionOnlyToken = null;
 
