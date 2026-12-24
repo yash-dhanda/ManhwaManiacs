@@ -85,7 +85,7 @@ class HentaiFamilyConnector(SourceConnector):
     @property
     def allowed_image_hosts(self) -> frozenset[str]:
         host = self._site.image_host_suffix.lstrip(".")
-        return frozenset({host, f"i.{host}", f"i2.{host}", f"i3.{host}", f"m11.{host}"})
+        return frozenset({host, *self._site.extra_image_hosts})
 
     def image_fetch_headers(self) -> dict[str, str]:
         return {"Referer": f"{self._site.site_base}/"}

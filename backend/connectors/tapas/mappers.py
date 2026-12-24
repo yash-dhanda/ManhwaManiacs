@@ -87,7 +87,10 @@ def _thumbnail_url(item: dict[str, Any]) -> str | None:
         if isinstance(block, dict):
             path = block.get("path")
             if isinstance(path, str) and path.strip():
-                return path.strip()
+                path = path.strip()
+                # The API leaves the format to the client (webp, jpg, png): the
+                # bare path is a 404.
+                return path if "." in path.rsplit("/", 1)[-1] else f"{path}.webp"
     return None
 
 

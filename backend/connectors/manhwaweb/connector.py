@@ -202,8 +202,7 @@ def page_id_chapter_id(page_id: str) -> str | None:
 
 
 def parse_pages(payload: Any, *, chapter_id: str) -> list[Page]:
-    chapter = payload.get("chapter") if isinstance(payload, dict) else None
-    images = chapter.get("img") if isinstance(chapter, dict) else None
+    images = payload.get("img") if isinstance(payload, dict) else None
     urls = [u for u in images or () if isinstance(u, str) and u.startswith("https://")]
     return [
         Page(id=make_page_id(chapter_id, n), chapter_id=chapter_id, number=n, remote_url=url)
@@ -345,7 +344,7 @@ class ManhwaWebConnector(SourceConnector):
         cached = self._page_cache.get(cid)
         if cached is not None:
             return cached
-        pages = parse_pages(self._get(f"/chapters/see/{cid}"), chapter_id=cid)
+        pages = parse_pages(self._get(f"/chapters/see_new/{cid}"), chapter_id=cid)
         if pages:  # never pin a transient failure for the TTL
             self._page_cache.set(cid, pages)
         return pages

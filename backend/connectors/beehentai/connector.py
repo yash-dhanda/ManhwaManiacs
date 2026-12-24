@@ -77,7 +77,8 @@ class BeeHentaiConnector(SourceConnector):
 
     @property
     def allowed_image_hosts(self) -> frozenset[str]:
-        return frozenset({"rx.toontop.io", "toontop.io"})
+        # Pages moved to tb.ttfiles.site in late 2026 (same Referer rule).
+        return frozenset({"rx.toontop.io", "toontop.io", "ttfiles.site"})
 
     def image_fetch_headers(self) -> dict[str, str]:
         return {"Referer": f"{SITE_BASE}/"}
