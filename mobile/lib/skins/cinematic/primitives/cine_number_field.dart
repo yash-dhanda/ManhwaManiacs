@@ -35,7 +35,7 @@ class CineNumberField extends StatelessWidget {
         suffixText: unit,
         helperText: helperText,
         errorText: errorText,
-        keyboardType: TextInputType.number,
+        keyboardType: kCineNumberKeyboard,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         textInputAction: TextInputAction.done,
         enabled: enabled,

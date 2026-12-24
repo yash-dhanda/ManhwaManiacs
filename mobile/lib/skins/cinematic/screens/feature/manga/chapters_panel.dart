@@ -30,6 +30,7 @@ import 'package:manhwamaniacs/skins/cinematic/navigation.dart';
 import 'package:manhwamaniacs/skins/cinematic/parts/chapter_reaction_folio.dart';
 import 'package:manhwamaniacs/skins/cinematic/parts/quick_look_builders.dart' show savedPageOf;
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_segmented_control.dart';
+import 'package:manhwamaniacs/skins/cinematic/primitives/cine_text_field.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/downloads/live_downloads.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/feature/downloads/run_feedback.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/feature/downloads/run_summary_line.dart';
@@ -537,7 +538,7 @@ class _ChaptersPanelState extends ConsumerState<ChaptersPanel> {
                           child: TextField(
                             key: const Key('go-to'),
                             focusNode: _goToFocus,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            keyboardType: kCineNumberKeyboard,
                             textInputAction: TextInputAction.go,
                             decoration:
                                 const InputDecoration(labelText: 'Chapter number', isDense: true),
