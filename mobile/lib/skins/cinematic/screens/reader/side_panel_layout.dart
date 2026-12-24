@@ -48,16 +48,21 @@ class _Panel extends StatelessWidget {
     final reduced = CineMotion.reduced(context);
     final duration = reduced ? c.durReduced : (open ? c.durColumn : const Duration(milliseconds: 224));
     final curve = open ? CineCurves.settle : CineCurves.lift;
+    // The panel's outer edge is the screen's: its content clears the notch there, and only there.
+    final view = MediaQuery.viewPaddingOf(context);
+    final notch = fromLeft ? view.left : view.right;
+    final width = this.width + notch;
     final panel = Semantics(
       container: true,
       label: label,
       child: Container(
         width: width,
+        padding: EdgeInsets.only(left: fromLeft ? notch : 0, right: fromLeft ? 0 : notch),
         decoration: BoxDecoration(
           color: c.colorPaper0,
           border: Border(right: fromLeft ? BorderSide(color: c.colorRule1) : BorderSide.none, left: fromLeft ? BorderSide.none : BorderSide(color: c.colorRule1)),
         ),
-        child: child,
+        child: MediaQuery.removePadding(context: context, removeLeft: true, removeRight: true, child: child),
       ),
     );
     if (reduced) {

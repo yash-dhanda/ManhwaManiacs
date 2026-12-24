@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:manhwamaniacs/skins/cinematic/icons/icon_roles.g.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_badge.dart';
@@ -22,7 +24,8 @@ class NovelBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final inset = top ? MediaQuery.viewPaddingOf(context).top : MediaQuery.viewPaddingOf(context).bottom;
+    // The bottom bar sits above the keyboard while the percent field is open.
+    final inset = top ? MediaQuery.viewPaddingOf(context).top : math.max(MediaQuery.viewPaddingOf(context).bottom, MediaQuery.viewInsetsOf(context).bottom);
     final rule = Border(
       bottom: top ? BorderSide(color: stock.muted.withValues(alpha: 0.3)) : BorderSide.none,
       top: top ? BorderSide.none : BorderSide(color: stock.muted.withValues(alpha: 0.3)),

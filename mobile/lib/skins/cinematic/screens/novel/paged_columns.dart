@@ -14,7 +14,8 @@ import 'package:manhwamaniacs/skins/cinematic/tokens.g.dart';
 import 'package:manhwamaniacs/skins/cinematic/type.dart';
 import 'package:manhwamaniacs/skins/contract.g.dart';
 
-/// Top padding of a page: the column ignores system insets, so toggling the bars never reflows.
+/// The least top padding of a page. [NovelPagedColumns.top] adds the notch, read once per screen size, so toggling the
+/// bars never reflows.
 const double kNovelPageTopPad = 32;
 
 /// The paged layout (cinematic 8.15.4): one text page per `PageView` page, the opener on the
@@ -36,6 +37,7 @@ class NovelPagedColumns extends StatefulWidget {
     required this.endMatter,
     required this.onPage,
     required this.onMenu,
+    this.top = kNovelPageTopPad,
     this.decorations = const {},
     this.decorationsBuilder,
     this.decorationsRepaint,
@@ -53,6 +55,9 @@ class NovelPagedColumns extends StatefulWidget {
   final String tapZones;
   final int initialPage;
   final Widget opener, endMatter;
+
+  /// Where a page's first line starts.
+  final double top;
 
   /// The page shown changed (0-based; `pages.length` is the end-matter page).
   final ValueChanged<int> onPage;
@@ -199,7 +204,7 @@ class NovelPagedColumnsState extends State<NovelPagedColumns> with SingleTickerP
     }
     return ClipRect(
       child: Padding(
-        padding: const EdgeInsets.only(top: kNovelPageTopPad),
+        padding: EdgeInsets.only(top: widget.top),
         child: Align(
           alignment: Alignment.topCenter,
           child: SizedBox(width: widget.width, child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: children)),
@@ -234,7 +239,7 @@ class NovelPagedColumnsState extends State<NovelPagedColumns> with SingleTickerP
               itemBuilder: (context, i) {
                 if (i >= widget.pages.length) {
                   return SingleChildScrollView(
-                    padding: const EdgeInsets.only(top: kNovelPageTopPad, bottom: 40),
+                    padding: EdgeInsets.only(top: widget.top, bottom: 40),
                     child: Align(alignment: Alignment.topCenter, child: SizedBox(width: widget.width, child: widget.endMatter)),
                   );
                 }
