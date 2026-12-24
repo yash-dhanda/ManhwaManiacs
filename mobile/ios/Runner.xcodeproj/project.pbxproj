@@ -17,6 +17,18 @@
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
+		A7E1D0C4B5F600000000000E /* DownloadKeepAlive.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7E1D0C4B5F6000000000001 /* DownloadKeepAlive.swift */; };
+		A7E1D0C4B5F600000000000F /* ChapterNotifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7E1D0C4B5F6000000000002 /* ChapterNotifier.swift */; };
+		A7E1D0C4B5F6000000000010 /* AppLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7E1D0C4B5F6000000000003 /* AppLock.swift */; };
+		A7E1D0C4B5F6000000000011 /* ReadingWidgetBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7E1D0C4B5F6000000000004 /* ReadingWidgetBridge.swift */; };
+		A7E1D0C4B5F6000000000012 /* AppGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7E1D0C4B5F6000000000006 /* AppGroup.swift */; };
+		A7E1D0C4B5F6000000000013 /* DownloadActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7E1D0C4B5F6000000000007 /* DownloadActivityAttributes.swift */; };
+		A7E1D0C4B5F6000000000014 /* ManiacsWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7E1D0C4B5F6000000000008 /* ManiacsWidgets.swift */; };
+		A7E1D0C4B5F6000000000015 /* ContinueReadingWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7E1D0C4B5F6000000000009 /* ContinueReadingWidget.swift */; };
+		A7E1D0C4B5F6000000000016 /* DownloadActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7E1D0C4B5F600000000000A /* DownloadActivityWidget.swift */; };
+		A7E1D0C4B5F6000000000017 /* AppGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7E1D0C4B5F6000000000006 /* AppGroup.swift */; };
+		A7E1D0C4B5F6000000000018 /* DownloadActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7E1D0C4B5F6000000000007 /* DownloadActivityAttributes.swift */; };
+		A7E1D0C4B5F600000000001A /* ManiacsWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A7E1D0C4B5F6000000000019 /* ManiacsWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -26,6 +38,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 97C146ED1CF9000F007C117D;
 			remoteInfo = Runner;
+		};
+		A7E1D0C4B5F600000000001C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A7E1D0C4B5F600000000001B;
+			remoteInfo = ManiacsWidgets;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -38,6 +57,17 @@
 			files = (
 			);
 			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A7E1D0C4B5F6000000000021 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A7E1D0C4B5F600000000001A /* ManiacsWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
@@ -61,6 +91,20 @@
 		97C146FD1CF9000F007C117D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A7E1D0C4B5F6000000000001 /* DownloadKeepAlive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadKeepAlive.swift; sourceTree = "<group>"; };
+		A7E1D0C4B5F6000000000002 /* ChapterNotifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChapterNotifier.swift; sourceTree = "<group>"; };
+		A7E1D0C4B5F6000000000003 /* AppLock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLock.swift; sourceTree = "<group>"; };
+		A7E1D0C4B5F6000000000004 /* ReadingWidgetBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingWidgetBridge.swift; sourceTree = "<group>"; };
+		A7E1D0C4B5F6000000000005 /* Runner.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Runner.entitlements; sourceTree = "<group>"; };
+		A7E1D0C4B5F6000000000006 /* AppGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppGroup.swift; sourceTree = "<group>"; };
+		A7E1D0C4B5F6000000000007 /* DownloadActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadActivityAttributes.swift; sourceTree = "<group>"; };
+		A7E1D0C4B5F6000000000008 /* ManiacsWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManiacsWidgets.swift; sourceTree = "<group>"; };
+		A7E1D0C4B5F6000000000009 /* ContinueReadingWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContinueReadingWidget.swift; sourceTree = "<group>"; };
+		A7E1D0C4B5F600000000000A /* DownloadActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadActivityWidget.swift; sourceTree = "<group>"; };
+		A7E1D0C4B5F600000000000B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A7E1D0C4B5F600000000000C /* ManiacsWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ManiacsWidgets.entitlements; sourceTree = "<group>"; };
+		A7E1D0C4B5F600000000000D /* Widgets.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Widgets.xcconfig; sourceTree = "<group>"; };
+		A7E1D0C4B5F6000000000019 /* ManiacsWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ManiacsWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -69,6 +113,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A7E1D0C4B5F600000000001F /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -100,6 +151,8 @@
 			children = (
 				9740EEB11CF90186004384FC /* Flutter */,
 				97C146F01CF9000F007C117D /* Runner */,
+				A7E1D0C4B5F6000000000024 /* Shared */,
+				A7E1D0C4B5F6000000000023 /* ManiacsWidgets */,
 				97C146EF1CF9000F007C117D /* Products */,
 				331C8082294A63A400263BE5 /* RunnerTests */,
 			);
@@ -109,6 +162,7 @@
 			isa = PBXGroup;
 			children = (
 				97C146EE1CF9000F007C117D /* Runner.app */,
+				A7E1D0C4B5F6000000000019 /* ManiacsWidgets.appex */,
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
 			);
 			name = Products;
@@ -127,8 +181,35 @@
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
+				A7E1D0C4B5F6000000000001 /* DownloadKeepAlive.swift */,
+				A7E1D0C4B5F6000000000002 /* ChapterNotifier.swift */,
+				A7E1D0C4B5F6000000000003 /* AppLock.swift */,
+				A7E1D0C4B5F6000000000004 /* ReadingWidgetBridge.swift */,
+				A7E1D0C4B5F6000000000005 /* Runner.entitlements */,
 			);
 			path = Runner;
+			sourceTree = "<group>";
+		};
+		A7E1D0C4B5F6000000000023 /* ManiacsWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				A7E1D0C4B5F6000000000008 /* ManiacsWidgets.swift */,
+				A7E1D0C4B5F6000000000009 /* ContinueReadingWidget.swift */,
+				A7E1D0C4B5F600000000000A /* DownloadActivityWidget.swift */,
+				A7E1D0C4B5F600000000000B /* Info.plist */,
+				A7E1D0C4B5F600000000000C /* ManiacsWidgets.entitlements */,
+				A7E1D0C4B5F600000000000D /* Widgets.xcconfig */,
+			);
+			path = ManiacsWidgets;
+			sourceTree = "<group>";
+		};
+		A7E1D0C4B5F6000000000024 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				A7E1D0C4B5F6000000000006 /* AppGroup.swift */,
+				A7E1D0C4B5F6000000000007 /* DownloadActivityAttributes.swift */,
+			);
+			path = Shared;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -160,11 +241,13 @@
 				97C146EB1CF9000F007C117D /* Frameworks */,
 				97C146EC1CF9000F007C117D /* Resources */,
 				9705A1C41CF9048500538489 /* Embed Frameworks */,
+				A7E1D0C4B5F6000000000021 /* Embed Foundation Extensions */,
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A7E1D0C4B5F600000000001D /* PBXTargetDependency */,
 			);
 			name = Runner;
 			packageProductDependencies = (
@@ -173,6 +256,23 @@
 			productName = Runner;
 			productReference = 97C146EE1CF9000F007C117D /* Runner.app */;
 			productType = "com.apple.product-type.application";
+		};
+		A7E1D0C4B5F600000000001B /* ManiacsWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A7E1D0C4B5F6000000000022 /* Build configuration list for PBXNativeTarget "ManiacsWidgets" */;
+			buildPhases = (
+				A7E1D0C4B5F600000000001E /* Sources */,
+				A7E1D0C4B5F600000000001F /* Frameworks */,
+				A7E1D0C4B5F6000000000020 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ManiacsWidgets;
+			productName = ManiacsWidgets;
+			productReference = A7E1D0C4B5F6000000000019 /* ManiacsWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -184,6 +284,9 @@
 				LastUpgradeCheck = 1510;
 				ORGANIZATIONNAME = "";
 				TargetAttributes = {
+					A7E1D0C4B5F600000000001B = {
+						CreatedOnToolsVersion = 26.0;
+					};
 					331C8080294A63A400263BE5 = {
 						CreatedOnToolsVersion = 14.0;
 						TestTargetID = 97C146ED1CF9000F007C117D;
@@ -212,6 +315,7 @@
 			targets = (
 				97C146ED1CF9000F007C117D /* Runner */,
 				331C8080294A63A400263BE5 /* RunnerTests */,
+				A7E1D0C4B5F600000000001B /* ManiacsWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -233,6 +337,13 @@
 				97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */,
 				4D2C1A6E9F0B3C5E7A1D2F02 /* AppIcon-Glass.icon in Resources */,
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A7E1D0C4B5F6000000000020 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -288,6 +399,24 @@
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
+				A7E1D0C4B5F600000000000E /* DownloadKeepAlive.swift in Sources */,
+				A7E1D0C4B5F600000000000F /* ChapterNotifier.swift in Sources */,
+				A7E1D0C4B5F6000000000010 /* AppLock.swift in Sources */,
+				A7E1D0C4B5F6000000000011 /* ReadingWidgetBridge.swift in Sources */,
+				A7E1D0C4B5F6000000000012 /* AppGroup.swift in Sources */,
+				A7E1D0C4B5F6000000000013 /* DownloadActivityAttributes.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A7E1D0C4B5F600000000001E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A7E1D0C4B5F6000000000014 /* ManiacsWidgets.swift in Sources */,
+				A7E1D0C4B5F6000000000015 /* ContinueReadingWidget.swift in Sources */,
+				A7E1D0C4B5F6000000000016 /* DownloadActivityWidget.swift in Sources */,
+				A7E1D0C4B5F6000000000017 /* AppGroup.swift in Sources */,
+				A7E1D0C4B5F6000000000018 /* DownloadActivityAttributes.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -298,6 +427,11 @@
 			isa = PBXTargetDependency;
 			target = 97C146ED1CF9000F007C117D /* Runner */;
 			targetProxy = 331C8085294A63A400263BE5 /* PBXContainerItemProxy */;
+		};
+		A7E1D0C4B5F600000000001D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A7E1D0C4B5F600000000001B /* ManiacsWidgets */;
+			targetProxy = A7E1D0C4B5F600000000001C /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -383,6 +517,7 @@
 				CLANG_ENABLE_MODULES = YES;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				ENABLE_BITCODE = NO;
+				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
 				INFOPLIST_FILE = Runner/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -564,6 +699,7 @@
 				CLANG_ENABLE_MODULES = YES;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				ENABLE_BITCODE = NO;
+				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
 				INFOPLIST_FILE = Runner/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -588,6 +724,7 @@
 				CLANG_ENABLE_MODULES = YES;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				ENABLE_BITCODE = NO;
+				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
 				INFOPLIST_FILE = Runner/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -600,6 +737,76 @@
 				VERSIONING_SYSTEM = "apple-generic";
 			};
 			name = Release;
+		};
+		A7E1D0C4B5F6000000000025 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A7E1D0C4B5F600000000000D /* Widgets.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ManiacsWidgets/ManiacsWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				INFOPLIST_FILE = ManiacsWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.manhwamaniacs.reader.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		A7E1D0C4B5F6000000000026 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A7E1D0C4B5F600000000000D /* Widgets.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ManiacsWidgets/ManiacsWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				INFOPLIST_FILE = ManiacsWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.manhwamaniacs.reader.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		A7E1D0C4B5F6000000000027 /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A7E1D0C4B5F600000000000D /* Widgets.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ManiacsWidgets/ManiacsWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				INFOPLIST_FILE = ManiacsWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.manhwamaniacs.reader.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Profile;
 		};
 /* End XCBuildConfiguration section */
 
@@ -630,6 +837,16 @@
 				97C147061CF9000F007C117D /* Debug */,
 				97C147071CF9000F007C117D /* Release */,
 				249021D4217E4FDB00AE95B9 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A7E1D0C4B5F6000000000022 /* Build configuration list for PBXNativeTarget "ManiacsWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A7E1D0C4B5F6000000000025 /* Debug */,
+				A7E1D0C4B5F6000000000026 /* Release */,
+				A7E1D0C4B5F6000000000027 /* Profile */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

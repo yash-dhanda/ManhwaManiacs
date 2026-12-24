@@ -41,6 +41,7 @@ import Vision
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    ChapterNotifier.shared.registerBackgroundTask()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -71,6 +72,11 @@ import Vision
     ocrChannel.setMethodCallHandler { [weak self] call, result in
       self?.handleOcrCall(call, result: result)
     }
+
+    DownloadKeepAlive.shared.register(with: messenger)
+    ChapterNotifier.shared.register(with: messenger)
+    AppLock.shared.register(with: messenger)
+    ReadingWidgetBridge.shared.register(with: messenger)
 
     let platformChannel = FlutterMethodChannel(
       name: platformChannelName,
