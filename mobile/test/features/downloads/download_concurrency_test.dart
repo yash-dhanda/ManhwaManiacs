@@ -378,8 +378,10 @@ void main() {
         peak = open > peak ? open : peak;
       }
 
-      final repo = _ChapterCountingReaderRepository(onRequest: track);
-      final fetcher = _ObservingPageFetcher(onRequest: track);
+      // More pages than the page window, held long enough to overlap on a busy machine: with four short pages a
+      // chapter, every one of the forty had to be open inside the same 20 ms.
+      final repo = _ChapterCountingReaderRepository(pageCount: 12, onRequest: track);
+      final fetcher = _ObservingPageFetcher(delay: const Duration(milliseconds: 200), onRequest: track);
       final container = buildContainer(
         readerRepository: repo,
         pageFetcher: fetcher,
