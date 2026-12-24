@@ -11,6 +11,7 @@ import 'package:manhwamaniacs/app/skin_app.dart';
 import 'package:manhwamaniacs/app/skin_boot.dart';
 import 'package:manhwamaniacs/core/config/env.dart';
 import 'package:manhwamaniacs/core/config/startup_config.dart';
+import 'package:manhwamaniacs/core/error/error_reporter.dart';
 import 'package:manhwamaniacs/core/logging/app_logger.dart';
 import 'package:manhwamaniacs/core/network/interceptors/app_version_interceptor.dart';
 import 'package:manhwamaniacs/core/platform/system_ui.dart';
@@ -28,6 +29,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  installErrorReporting();
 
   // This build's version, for the X-App-Version header. Started here rather
   // than when the HTTP client is first built, so the platform has answered by
