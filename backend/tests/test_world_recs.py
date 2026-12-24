@@ -265,12 +265,12 @@ def test_a_curly_apostrophe_is_straightened_before_asking_the_catalog(
     assert sent == ["Swordmaster's Youngest Son"]
 
 
-@pytest.mark.parametrize("mature, expected", [(False, []), (True, ["allporncomicsco"])])
+@pytest.mark.parametrize("mature, expected", [(False, []), (True, ["manhwaclub"])])
 def test_availability_never_names_a_mature_source_to_a_shut_gate(
     db_session, catalog, reader, mature, expected
 ):
     uid, pid = reader(mature=mature)
-    _cache(db_session, "allporncomicsco", "solo", "Solo Leveling")
+    _cache(db_session, "manhwaclub", "solo", "Solo Leveling")
     out = _world(db_session, uid, pid).recommendations()
     solo = next(i for i in out["for_you"] if i["title"] == "Solo Leveling")
     assert [a["source_id"] for a in solo["available"]] == expected

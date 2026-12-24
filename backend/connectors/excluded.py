@@ -50,6 +50,8 @@ EXCLUDED_CONNECTORS: frozenset[str] = frozenset({
     "elftoon",  # redirects off its own domain
     "galaxymanga",  # TLS certificate does not verify
     "mangahub",  # 3865 chapters listed but every chapter opens with 0 pages
+    # Deregistered 2026-12-24, same sweep.
+    "hentaihand",  # 403 to this egress, a real browser's TLS included
 })
 
 
@@ -208,4 +210,10 @@ RETIRED_MATURE_SOURCES: frozenset[str] = frozenset({
     # git history ever registered against the installed registry.
     "topmanhua",  # 2026-09-05 -- its CDN answers 526 for every page image
     "toonilyme",  # deregistered as a duplicate of beehentai (registry.py)
+    # 2026-12-24 -- dead or unreadable from the VPS.
+    "allporncomicsco",
+    "hentaihand",
+    "manga18free",
+    "manga18x",
+    "manhwanex",
 })
