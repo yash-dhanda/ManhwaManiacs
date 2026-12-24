@@ -139,6 +139,19 @@ class Changelog(BaseModel):
 # consume the exact same source of truth.
 _RELEASE_NOTES: list[ChangelogEntry] = [
     ChangelogEntry(
+        version="1.0.6",
+        build=64,
+        date="December 2026",
+        highlights=[
+            "Fewer \"Try again\" screens: a part of a page that fails is rebuilt by itself first, and only that part shows a small notice if it keeps failing. What went wrong is sent to your own server, so the cause can be fixed",
+            "Covers from every source are saved to the phone in the background, on Wi-Fi and mobile data, with no limit on how many are kept",
+            "Covers no longer wait while chapters download",
+            "Downloads: choose 20 (the new default) or 50 chapters at once, pages arrive without waiting for the slowest one, the screen stays on while a download runs, and opening Control Centre no longer pauses it",
+            "Sources: covers and pages load again on MangaBuddy, BeeHentai, HentaiFox, HentaiRox, APComics, CoComic, GedeComix, AllPornComic, ManhuaHot, ManhwaTop, FanFox, MangaTown, Tapas and ManhwaWeb",
+            "Six sources that no longer work were removed: ManhwaNex, S2Manga, Manga18x, Manga18Free, HentaiHand and AllPornComics (.co)",
+        ],
+    ),
+    ChangelogEntry(
         version="1.0.5",
         build=63,
         date="November 2026",
