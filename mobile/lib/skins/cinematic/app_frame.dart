@@ -225,6 +225,9 @@ class _CineAppFrameState extends ConsumerState<CineAppFrame> {
   double _bannerHeight = 0;
   late final GoRouter _router = ref.read(skinRouterProvider);
 
+  /// The app's first build runs from a timer, outside any frame, so the phase alone does not show it.
+  bool _firstBuild = true;
+
   FocusNode? _lastFocus;
 
   /// Every keyboard focus change is cut into view below the running head (cinematic 14.4).
@@ -239,6 +242,7 @@ class _CineAppFrameState extends ConsumerState<CineAppFrame> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _firstBuild = false);
     FocusManager.instance.addListener(_onFocus);
     _router.routerDelegate.addListener(_routeChanged);
     applyCineRestingSystemUi();
@@ -252,7 +256,7 @@ class _CineAppFrameState extends ConsumerState<CineAppFrame> {
   /// The router notifies from inside a build (redirects settle there): rebuild after it.
   void _routeChanged() {
     if (!mounted) return;
-    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+    if (_firstBuild || SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) setState(() {});
       });
