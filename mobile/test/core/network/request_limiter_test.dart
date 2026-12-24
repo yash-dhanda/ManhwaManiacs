@@ -62,7 +62,7 @@ void main() {
   late RequestLimiter lim;
   setUp(() {
     clock = ManualClock();
-    lim = RequestLimiter(now: () => clock.now, createTimer: clock.create);
+    lim = RequestLimiter(capacity: 50, p3MinFree: 20, p3MaxInFlight: 2, now: () => clock.now, createTimer: clock.create);
   });
 
   Future<List<LimiterTicket>> fill(int n, [RequestPriority p = RequestPriority.p2]) async =>

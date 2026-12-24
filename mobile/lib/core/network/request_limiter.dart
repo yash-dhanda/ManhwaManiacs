@@ -38,12 +38,15 @@ Duration? parseRetryAfter(String? v, {DateTime? now}) {
 /// The sources bucket limiter (cinematic 15.6): a sliding window of start times
 /// (each slot frees `window` after the request that took it, never a refilling
 /// bucket), P2 before P3, first come first served within a priority.
+///
+/// The server allows 1500 a minute (`MM_RATE_LIMIT_SOURCES`). This was 50, from when the server allowed 60: a chapter
+/// download spent the minute by itself and every cover in the app waited for the next one.
 class RequestLimiter {
   RequestLimiter({
-    this.capacity = 50,
+    this.capacity = 1200,
     this.window = const Duration(seconds: 60),
-    this.p3MinFree = 20,
-    this.p3MaxInFlight = 2,
+    this.p3MinFree = 300,
+    this.p3MaxInFlight = 6,
     DateTime Function()? now,
     Timer Function(Duration, void Function())? createTimer,
   })  : _now = now ?? DateTime.now,

@@ -28,7 +28,7 @@ void main() {
   late RequestLimiter lim;
   setUp(() {
     clock = ManualClock();
-    lim = RequestLimiter(now: () => clock.now, createTimer: clock.create);
+    lim = RequestLimiter(capacity: 50, now: () => clock.now, createTimer: clock.create);
   });
 
   Dio dio(int status, [String? retryAfter]) => Dio(BaseOptions(baseUrl: 'http://x'))
