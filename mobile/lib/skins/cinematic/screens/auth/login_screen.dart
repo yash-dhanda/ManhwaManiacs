@@ -54,7 +54,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     _rate.addListener(_rebuild);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _userNode.requestFocus();
+      // Not on a phone: the keyboard would open over the password and the Sign in button.
+      if (MediaQuery.sizeOf(context).shortestSide >= 600) _userNode.requestFocus();
       if (ref.read(sessionEndReasonProvider) == SessionEndReason.signedOut) {
         ref.read(sessionEndReasonProvider.notifier).state = null;
         ref.read(cineToastsProvider.notifier).info(kSignedOutToast);

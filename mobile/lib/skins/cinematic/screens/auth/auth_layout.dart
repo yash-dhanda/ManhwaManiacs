@@ -39,6 +39,9 @@ class AuthFrame extends StatelessWidget {
             ),
           ),
         );
+    final foot = footer == null ? null : Padding(padding: EdgeInsets.only(top: context.cine.space3, bottom: context.cine.space4), child: footer);
+    // With the keyboard up a pinned footer would cover the form's last button, so it joins the scroll.
+    final pinned = MediaQuery.viewInsetsOf(context).bottom == 0;
     return Scaffold(
       backgroundColor: const Color(0xFF000000),
       resizeToAvoidBottomInset: true,
@@ -51,15 +54,14 @@ class AuthFrame extends StatelessWidget {
                 order: const NumericFocusOrder(1),
                 child: SingleChildScrollView(
                   keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                  child: column([if (top != null) top!, ...children]),
+                  child: column([if (top != null) top!, ...children, if (foot != null && !pinned) foot]),
                 ),
               ),
             ),
-            // The footer sits above the keyboard, outside the scroll.
-            if (footer != null)
+            if (foot != null && pinned)
               FocusTraversalOrder(
                 order: const NumericFocusOrder(2),
-                child: column([Padding(padding: EdgeInsets.only(top: context.cine.space3, bottom: context.cine.space4), child: footer)]),
+                child: column([foot]),
               ),
           ],),
         ),
