@@ -33,6 +33,7 @@ import 'package:manhwamaniacs/features/sources/providers/discover_providers.dart
 import 'package:manhwamaniacs/features/sources/providers/source_pins_provider.dart';
 import 'package:manhwamaniacs/features/sources/providers/source_progress_provider.dart';
 import 'package:manhwamaniacs/features/sources/providers/sources_provider.dart';
+import 'package:manhwamaniacs/features/updates/providers/chapter_notices_provider.dart';
 import 'package:manhwamaniacs/features/updates/providers/updates_provider.dart';
 import 'package:manhwamaniacs/shared/providers/core_providers.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -169,6 +170,8 @@ final List<void Function(Ref ref)> matureScopedInvalidators = [
   (ref) => ref.invalidate(bookmarksProvider),
   // Update notifications + the unread badge they drive (update_service).
   (ref) => ref.invalidate(updatesProvider),
+  // The titles iPhone notices may show.
+  (ref) => ref.invalidate(chapterNoticesSyncProvider),
   // Dialogue search and per-series coverage (ocr_ingest_service), families.
   (ref) => ref.invalidate(ocrSearchProvider),
   (ref) => ref.invalidate(ocrCoverageProvider),

@@ -9,6 +9,7 @@ import 'package:manhwamaniacs/core/network/interceptors/app_version_interceptor.
 import 'package:manhwamaniacs/core/platform/app_icon_switcher.dart';
 import 'package:manhwamaniacs/features/downloads/providers/downloads_lifecycle_gate.dart';
 import 'package:manhwamaniacs/features/reading_widget/reading_widget_gate.dart';
+import 'package:manhwamaniacs/features/updates/providers/chapter_notices_provider.dart';
 import 'package:manhwamaniacs/shared/providers/core_providers.dart';
 import 'package:manhwamaniacs/skins/cinematic/cinematic_skin.dart';
 import 'package:manhwamaniacs/skins/skin_audio.dart';
@@ -65,6 +66,9 @@ class _SkinAppState extends ConsumerState<SkinApp> {
     // Binds SkinAudio to the running skin and the active (user, profile) from the first frame, and rebinds on a
     // switch: every cue site plays through SkinAudio.instance, which stays silent until bound.
     ref.watch(skinAudioProvider);
+    // iPhone notices: what the background check needs, and the page a tapped one opens.
+    ref.watch(chapterNoticesSyncProvider);
+    ref.watch(chapterNoticeTapProvider);
     final themed = skin.theme(ref);
 
     return MaterialApp.router(

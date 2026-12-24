@@ -7,6 +7,7 @@ import 'package:manhwamaniacs/features/library/models/followed_series.dart';
 import 'package:manhwamaniacs/features/library/utils/all_followed.dart';
 import 'package:manhwamaniacs/features/updates/models/update_notification.dart';
 import 'package:manhwamaniacs/features/updates/models/update_settings.dart';
+import 'package:manhwamaniacs/features/updates/providers/chapter_notices_provider.dart';
 import 'package:manhwamaniacs/features/updates/providers/unread_count_provider.dart';
 import 'package:manhwamaniacs/shared/providers/repository_providers.dart';
 
@@ -139,6 +140,7 @@ class UpdatesNotifier extends AutoDisposeAsyncNotifier<UpdatesState> {
     if (notifications.isErr) throw notifications.error;
     if (unread.isErr) throw unread.error;
     if (followed.isErr) throw followed.error;
+    unawaited(markChaptersSeen(notifications.value));
     return UpdatesState(
       notifications: notifications.value,
       unreadCount: unread.value,
