@@ -9,6 +9,7 @@ import 'package:manhwamaniacs/features/novels/models/novel_typography.dart';
 import 'package:manhwamaniacs/features/novels/providers/novel_profile_settings.dart';
 import 'package:manhwamaniacs/features/novels/utils/novel_pace.dart';
 import 'package:manhwamaniacs/features/profiles/providers/profiles_providers.dart';
+import 'package:manhwamaniacs/features/reader/providers/private_reading_provider.dart';
 import 'package:manhwamaniacs/shared/providers/core_providers.dart';
 
 /// Type settings for one book (the K25 record `mm.novel-prefs.u{user}p{profile}`, keyed
@@ -328,6 +329,13 @@ double snapAutoScrollSpeed(double v) => (v.clamp(0.5, 3.0) * 20).round() / 20;
 
 /// The profile's reading pace store (`mm.novel-pace.u{user}p{profile}`), rebuilt on a profile switch.
 final novelPaceStoreProvider = Provider<NovelPaceStore>(
-  (ref) => NovelPaceStore(ref.watch(sharedPrefsProvider), _scopedKey(ref, prefix: 'mm.novel-pace.', deviceKey: 'mm.novel-pace.device', watch: true)),
+  (ref) {
+    final private = ref.watch(privateReadingProvider.notifier);
+    return NovelPaceStore(
+      ref.watch(sharedPrefsProvider),
+      _scopedKey(ref, prefix: 'mm.novel-pace.', deviceKey: 'mm.novel-pace.device', watch: true),
+      privateReading: () => private.on,
+    );
+  },
   name: 'novelPaceStore',
 );

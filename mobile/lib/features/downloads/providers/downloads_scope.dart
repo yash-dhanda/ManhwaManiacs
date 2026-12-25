@@ -10,6 +10,7 @@ import 'package:manhwamaniacs/features/downloads/services/blob_store.dart';
 import 'package:manhwamaniacs/features/downloads/store/downloads_db.dart';
 import 'package:manhwamaniacs/features/downloads/store/downloads_store.dart';
 import 'package:manhwamaniacs/features/profiles/providers/profiles_providers.dart';
+import 'package:manhwamaniacs/features/reader/providers/private_reading_provider.dart';
 import 'package:manhwamaniacs/shared/providers/core_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
@@ -197,12 +198,14 @@ final downloadsStoreProvider = Provider<DownloadsStore?>(
   (ref) {
     final scopeId = ref.watch(activeDownloadsScopeIdProvider);
     if (scopeId == null) return null;
+    final private = ref.watch(privateReadingProvider.notifier);
     return DownloadsStore(
       scopeId: scopeId,
       database: ref.watch(downloadsDatabaseProvider),
       blobStore: ref.watch(blobStoreProvider),
       matureResolver: (sourceId, seriesKey) =>
           ref.read(matureStamperProvider).resolve(sourceId, seriesKey),
+      privateReading: () => private.on,
     );
   },
   name: 'downloadsStore',

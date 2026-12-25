@@ -8,9 +8,12 @@ import 'package:manhwamaniacs/features/downloads/providers/downloads_scope.dart'
 import 'package:manhwamaniacs/features/reader/engine/reader_engine.dart';
 import 'package:manhwamaniacs/features/reader/models/reader_chapter.dart';
 import 'package:manhwamaniacs/features/reader/models/reader_page.dart';
+import 'package:manhwamaniacs/features/reader/providers/private_reading_provider.dart';
 import 'package:manhwamaniacs/features/reader/repositories/reader_repository.dart';
+import 'package:manhwamaniacs/shared/providers/core_providers.dart';
 import 'package:manhwamaniacs/shared/providers/repository_providers.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/reader/ambient_bridge.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../feature/feature_test_support.dart' show featureTheme;
 
@@ -39,11 +42,14 @@ class _Net extends Fake implements NetworkConnectivity {
 }
 
 Future<({CineAmbientBridge bridge, ReaderEngine engine, _Repo repo})> _pump(WidgetTester tester, {required bool online}) async {
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await SharedPreferences.getInstance();
   final repo = _Repo();
   late WidgetRef captured;
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        sharedPrefsProvider.overrideWithValue(prefs),
         readerRepositoryProvider.overrideWithValue(repo),
         networkConnectivityProvider.overrideWithValue(_Net(online)),
         downloadsStoreProvider.overrideWithValue(null),
@@ -87,6 +93,17 @@ void main() {
 
   testWidgets('nothing is posted offline', (tester) async {
     final r = await _pump(tester, online: false);
+    r.engine.ambient.debugAddSamples('c1', tints: {1: '#C82828'}, panels: {1: const <Rect>[]});
+    await r.bridge.flush('c1');
+    await tester.pump();
+    expect(r.repo.tints, isEmpty);
+    expect(r.repo.panels, isEmpty);
+  });
+
+  testWidgets('nothing is posted while reading is private', (tester) async {
+    final r = await _pump(tester, online: true);
+    final c = ProviderScope.containerOf(tester.element(find.byType(Consumer)));
+    await c.read(privateReadingProvider.notifier).set(true);
     r.engine.ambient.debugAddSamples('c1', tints: {1: '#C82828'}, panels: {1: const <Rect>[]});
     await r.bridge.flush('c1');
     await tester.pump();

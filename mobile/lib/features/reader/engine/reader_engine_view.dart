@@ -40,6 +40,7 @@ import 'package:manhwamaniacs/features/reader/models/bookmark.dart';
 import 'package:manhwamaniacs/features/reader/models/reader_chapter.dart';
 import 'package:manhwamaniacs/features/reader/models/reader_feed.dart';
 import 'package:manhwamaniacs/features/reader/models/reader_page.dart';
+import 'package:manhwamaniacs/features/reader/providers/private_reading_provider.dart';
 import 'package:manhwamaniacs/features/reader/providers/reader_filter_provider.dart';
 import 'package:manhwamaniacs/features/reader/providers/reader_profile_settings.dart';
 import 'package:manhwamaniacs/features/reader/providers/reader_signals_provider.dart';
@@ -677,11 +678,7 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
         _position.chapterIndex == _anchorIndex) {
       final relative =
           _scrollController.offset - _anchorOrigin + readerListLeadingPadding;
-      writeReaderScrollPositionByKey(
-        _prefs!,
-        _scrollKey,
-        relative < 0 ? 0 : relative,
-      );
+      _saveScroll(relative < 0 ? 0 : relative);
     }
     _scrollController.dispose();
     _pageExtents.removeListener(_handleExtentSubmission);
@@ -946,11 +943,19 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
     );
   }
 
+  void _saveScroll(double offset) {
+    if (ref.read(privateReadingProvider)) {
+      ref.read(privateReadingProvider.notifier).keepScroll(_scrollKey, offset);
+    } else {
+      unawaited(writeReaderScrollPositionByKey(_prefs!, _scrollKey, offset));
+    }
+  }
+
   void _restoreInitialScroll() {
     if (_initialScrollApplied || !_scrollController.hasClients) return;
 
     final prefs = _resolvedPrefs();
-    final savedScroll = readReaderScrollPositionByKey(prefs, _scrollKey);
+    final savedScroll = ref.read(privateReadingProvider.notifier).scrollOf(_scrollKey) ?? readReaderScrollPositionByKey(prefs, _scrollKey);
     final feed = widget.feed;
     final targetFlat = feed.flatIndexOf(
           chapterId: _anchorChapterId,
@@ -1419,13 +1424,8 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
     final relative = scrollTop - _anchorOrigin + readerListLeadingPadding;
     _scrollSaveTimer?.cancel();
     _scrollSaveTimer = Timer(const Duration(milliseconds: _scrollSaveMs), () {
-      final prefs = _prefs;
-      if (prefs == null) return;
-      writeReaderScrollPositionByKey(
-        prefs,
-        _scrollKey,
-        relative < 0 ? 0 : relative,
-      );
+      if (_prefs == null) return;
+      _saveScroll(relative < 0 ? 0 : relative);
     });
   }
 

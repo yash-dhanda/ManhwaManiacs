@@ -20,6 +20,7 @@ import 'package:manhwamaniacs/features/novels/services/narration_player.dart';
 import 'package:manhwamaniacs/features/novels/utils/listen_sessions.dart';
 import 'package:manhwamaniacs/features/novels/utils/shake_detector.dart';
 import 'package:manhwamaniacs/features/novels/utils/sleep_timer.dart';
+import 'package:manhwamaniacs/features/reader/providers/private_reading_provider.dart';
 import 'package:manhwamaniacs/shared/providers/core_providers.dart';
 import 'package:manhwamaniacs/skins/skin.dart' show SkinId;
 import 'package:manhwamaniacs/skins/skin_audio.dart';
@@ -170,6 +171,7 @@ class NarrationController extends Notifier<NarrationState> with WidgetsBindingOb
   final List<StreamSubscription<Object?>> _subs = [];
   NarrationAudioHandler? _handler;
   late final ListenSessionTracker _sessions;
+  bool _private = false;
   late final SleepTimer _sleep;
   late final ShakeDetector _shake;
   late final bool _glass;
@@ -216,10 +218,20 @@ class NarrationController extends Notifier<NarrationState> with WidgetsBindingOb
       _handler = null;
     }
     _sessions = ListenSessionTracker(
-      onClosed: (s) => unawaited(ref.read(listenSessionOutboxControllerProvider).save(s)),
+      onClosed: (s) {
+        if (!_private) unawaited(ref.read(listenSessionOutboxControllerProvider).save(s));
+      },
       now: ref.read(narrationClockProvider),
       timer: ref.read(narrationTimerProvider),
     );
+    _private = ref.read(privateReadingProvider);
+    ref.listen(privateReadingProvider, (_, on) {
+      // Each side of the switch is its own session: minutes before it still count, private ones never do.
+      _sessions.close();
+      _private = on;
+      final t = state.target;
+      if (t != null && state.isPlaying) _sessions.play(t.key, voice: _currentVoice());
+    });
     _sleep = SleepTimer(
       setVolume: (v) => unawaited(_player?.setVolume(v)),
       pause: () async => pause(),

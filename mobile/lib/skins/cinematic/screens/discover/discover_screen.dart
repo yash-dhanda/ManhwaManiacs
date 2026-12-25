@@ -11,6 +11,7 @@ import 'package:manhwamaniacs/features/library/providers/library_list_provider.d
 import 'package:manhwamaniacs/features/library/utils/recent_searches.dart';
 import 'package:manhwamaniacs/features/ocr/providers/ocr_providers.dart';
 import 'package:manhwamaniacs/features/profiles/providers/profiles_providers.dart';
+import 'package:manhwamaniacs/features/reader/providers/private_reading_provider.dart';
 import 'package:manhwamaniacs/features/sources/providers/discover_providers.dart';
 import 'package:manhwamaniacs/features/sources/providers/source_pins_provider.dart';
 import 'package:manhwamaniacs/features/sources/utils/discover_scope.dart';
@@ -116,7 +117,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     final q = v.trim();
     ref.read(searchQueryProvider.notifier).state = q;
     if (replaceUrl) _go(q, _scopeNow);
-    if (q.length >= 2) {
+    if (q.length >= 2 && !ref.read(privateReadingProvider)) {
       final prefs = ref.read(sharedPrefsProvider);
       final pid = ref.read(activeProfileProvider)?.id;
       unawaited(

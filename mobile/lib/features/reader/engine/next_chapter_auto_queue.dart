@@ -6,6 +6,7 @@ import 'package:manhwamaniacs/features/downloads/providers/download_switches_pro
 import 'package:manhwamaniacs/features/downloads/providers/downloads_scope.dart';
 import 'package:manhwamaniacs/features/downloads/queue/download_queue_controller.dart';
 import 'package:manhwamaniacs/features/reader/engine/neighbour.dart' show kNeighbourPreloadAt;
+import 'package:manhwamaniacs/features/reader/providers/private_reading_provider.dart';
 import 'package:manhwamaniacs/shared/providers/core_providers.dart';
 
 /// Queues the next chapter for download once the reader is well into the one it is reading — gated
@@ -88,6 +89,8 @@ class NextChapterAutoQueue {
     final NetworkConnectivity connectivity;
     try {
       if (ref.read(activeDownloadsScopeIdProvider) == null) return;
+      // A chapter saved because of what is being read is a trace of it.
+      if (ref.read(privateReadingProvider)) return;
       // The per-profile "Save the next chapter while I read" switch (default on).
       if (!(saveNextEnabled?.call() ?? ref.read(saveNextProvider))) return;
       wifiOnly = ref.read(preferencesProvider).wifiOnlyDownloads;

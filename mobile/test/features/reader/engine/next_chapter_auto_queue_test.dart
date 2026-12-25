@@ -9,6 +9,7 @@ import 'package:manhwamaniacs/features/downloads/models/saved_chapter.dart';
 import 'package:manhwamaniacs/features/downloads/providers/downloads_scope.dart';
 import 'package:manhwamaniacs/features/downloads/queue/download_queue_controller.dart';
 import 'package:manhwamaniacs/features/reader/engine/next_chapter_auto_queue.dart';
+import 'package:manhwamaniacs/features/reader/providers/private_reading_provider.dart';
 import 'package:manhwamaniacs/shared/providers/core_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -66,8 +67,10 @@ Future<_Reader> _open(
   required bool wifiOnly,
   required bool onWifi,
   String? next = 'c2',
+  bool private = false,
 }) async {
   SharedPreferences.setMockInitialValues({
+    kPrivateReadingKey: private,
     'settings_wifi_only_downloads': wifiOnly,
   });
   final prefs = await SharedPreferences.getInstance();
@@ -117,6 +120,13 @@ void main() {
     r.readTo('c1', 7, 10);
     await _settle(tester);
     expect(r.queue.enqueued, [_c2]);
+  });
+
+  testWidgets('private reading saves no next chapter', (tester) async {
+    final r = await _open(tester, scope: 'u1p1', wifiOnly: false, onWifi: true, private: true);
+    r.readTo('c1', 9, 10);
+    await _settle(tester);
+    expect(r.queue.enqueued, isEmpty);
   });
 
   testWidgets('only once, however much more is read', (tester) async {
