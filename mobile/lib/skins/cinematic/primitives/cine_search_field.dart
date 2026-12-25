@@ -176,6 +176,7 @@ class _CineSearchFieldState extends State<CineSearchField> with SingleTickerProv
         skipTraversal: true,
         onKeyEvent: _key,
         child: Semantics(
+          container: true,
           textField: true,
           label: widget.semanticLabel,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [

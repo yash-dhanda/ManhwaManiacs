@@ -17,6 +17,7 @@ import 'package:manhwamaniacs/skins/cinematic/primitives/cards/cine_cutting_card
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_icon_button.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_section_header.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/glyphs.dart';
+import 'package:manhwamaniacs/skins/cinematic/primitives/layout/cine_grid.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/quick_look.dart';
 import 'package:manhwamaniacs/skins/cinematic/recap/continue_to.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/tonight/sections/tonight_rail.dart';
@@ -112,8 +113,9 @@ class _ShelfContinueState extends ConsumerState<ShelfContinue> {
     final items = widget.items;
     if (items.isEmpty) return const SizedBox.shrink();
     final c = context.cine;
+    final grid = CineGrid.page(context);
     if (tonightWide(context)) {
-      return TonightRail(
+      return Padding(padding: EdgeInsets.fromLTRB(grid.left, 0, grid.right, 0), child: TonightRail(
         headingId: 'library.continue',
         heading: 'Continue reading',
         folio: '01',
@@ -122,13 +124,17 @@ class _ShelfContinueState extends ConsumerState<ShelfContinue> {
         visibleTablet: 3.2,
         itemHeight: (w) => _height(context, w),
         itemBuilder: (context, i, w) => _cutting(items[i]),
-      );
+      ),);
     }
     final pageW = MediaQuery.sizeOf(context).width * 0.86;
     return Padding(
       padding: const EdgeInsets.only(bottom: 40),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const CineSectionHeader(headingId: 'library.continue', heading: 'Continue reading', folio: '01'),
+        // The pager bleeds to the screen edges; its header keeps the page margins.
+        Padding(
+          padding: EdgeInsets.fromLTRB(grid.left, 0, grid.right, 0),
+          child: const CineSectionHeader(headingId: 'library.continue', heading: 'Continue reading', folio: '01'),
+        ),
         SizedBox(height: c.space3),
         SizedBox(
           height: _height(context, pageW - 12),
