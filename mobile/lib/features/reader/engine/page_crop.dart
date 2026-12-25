@@ -14,7 +14,7 @@ const int _sampleWidth = 192;
 const int _tolerance = 16;
 
 /// Left standing between the cut and the first pixel that is not plain, as a share of the page.
-const double _safety = 0.01;
+const double _safety = 0.006;
 const double _smallestCut = 0.015;
 const double _largestCut = 0.2;
 
@@ -99,7 +99,7 @@ String pageCropKey(ReaderPage p) => p.localFile?.path ?? p.imageUrl;
 class PageBorderScans {
   final Lru<String, PageBorders> _known = Lru(4000);
   final Map<String, Future<PageBorders?>> _running = {};
-  Future<void> _last = Future.value();
+  Future<void>? _last;
 
   PageBorders? operator [](String key) => _known[key];
   @visibleForTesting
@@ -122,8 +122,8 @@ class PageBorderScans {
     // One at a time: a burst of arriving pages must not start a burst of read-backs.
     final before = _last;
     final done = Completer<void>();
-    _last = done.future;
-    await before;
+    final mine = _last = done.future;
+    if (before != null) await before;
     try {
       final w = math.min(_sampleWidth, image.width);
       final h = (image.height * w / image.width).round().clamp(1, 4096);
@@ -137,6 +137,7 @@ class PageBorderScans {
       return null;
     } finally {
       image.dispose();
+      if (identical(_last, mine)) _last = null;
       done.complete();
     }
   }

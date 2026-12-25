@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,12 +17,12 @@ import 'package:manhwamaniacs/shared/providers/core_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 390 px wide, so 1170 px tall whole and 1462.5 px with a tenth off each side.
-ReaderChapter _chapter(String id, {bool saved = false}) => ReaderChapter(
+ReaderChapter _chapter(String id, {String? folder}) => ReaderChapter(
       id: id,
       seriesId: 's',
       title: 'Chapter $id',
       pageCount: 8,
-      pages: [for (var n = 1; n <= 8; n++) ReaderPage(id: '$id-$n', number: n, imageUrl: 'http://example.test/$id/$n', width: 800, height: 2400, localFile: saved ? File('/nonexistent/$n.webp') : null)],
+      pages: [for (var n = 1; n <= 8; n++) ReaderPage(id: '$id-$n', number: n, imageUrl: 'http://example.test/$id/$n', width: 800, height: 2400, localFile: folder == null ? null : File('$folder/$n.webp'))],
     );
 
 const _slots = ReaderSurfaceSlots(chapterSeam: _seam, brokenPage: _broken, pagedCornerRadius: 0);
@@ -41,7 +42,7 @@ class _Rig {
   late SharedPreferences prefs;
 }
 
-Future<_Rig> _pump(WidgetTester tester, {required String id, bool crop = false, bool saved = false, int page = 1, Map<String, Object> stored = const {}}) async {
+Future<_Rig> _pump(WidgetTester tester, {required String id, bool crop = false, String? folder, int page = 1, Map<String, Object> stored = const {}}) async {
   tester.view
     ..physicalSize = const Size(390, 844)
     ..devicePixelRatio = 1;
@@ -49,7 +50,7 @@ Future<_Rig> _pump(WidgetTester tester, {required String id, bool crop = false, 
   SharedPreferences.setMockInitialValues(stored);
   final rig = _Rig()
     ..prefs = await SharedPreferences.getInstance()
-    ..feed = ValueNotifier(ReaderFeed.of([_chapter(id, saved: saved)]))
+    ..feed = ValueNotifier(ReaderFeed.of([_chapter(id, folder: folder)]))
     ..crop.value = crop;
   addTearDown(rig.engine.dispose);
   await tester.pumpWidget(
@@ -173,8 +174,36 @@ void main() {
     await _finish(tester);
   });
 
+  testWidgets('real pictures: scanned off the shown bitmap, no second decode, then shown cut', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('mm-crop-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder)
+        ..drawColor(const Color(0xFFFFFFFF), BlendMode.src)
+        ..drawRect(const Rect.fromLTRB(40, 0, 360, 1200), Paint()..color = const Color(0xFF335577));
+      final png = await (await recorder.endRecording().toImage(400, 1200)).toByteData(format: ui.ImageByteFormat.png);
+      for (var n = 1; n <= 8; n++) {
+        File('${dir.path}/$n.webp').writeAsBytesSync(png!.buffer.asUint8List());
+      }
+    });
+    imageCache.clear();
+    final r = await _pump(tester, id: 'real', crop: true, folder: dir.path);
+    final held = find.byWidgetPredicate((w) => w is ReaderPageImage && w.hold);
+    // Each scan crosses real time a few times, one after the other.
+    for (var i = 0; i < 100 && held.evaluate().isNotEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await _settle(tester);
+    }
+    expect(held, findsNothing);
+    expect(r.engine.pageToViewport(1, 0.1, 0).dx, inInclusiveRange(0, 8), reason: 'the drawing starts beside the edge (39 px in when whole), never past it');
+    expect(r.engine.pageToViewport(1, 0.1, 0).dx, r.engine.pageToViewport(3, 0.1, 0).dx);
+    expect(imageCache.currentSize, lessThanOrEqualTo(9), reason: 'the eight pages and the small tint sample');
+    await _finish(tester);
+  });
+
   testWidgets('a page is held until its borders are known; one that fails is shown whole', (tester) async {
-    final r = await _pump(tester, id: 'held', crop: true, saved: true);
+    final r = await _pump(tester, id: 'held', crop: true, folder: '/nonexistent');
     bool held() => tester.widget<ReaderPageImage>(find.byType(ReaderPageImage).first).hold;
     expect(held(), isTrue);
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
