@@ -97,6 +97,10 @@ class StorageMeterView extends StatelessWidget {
             );
           },
         ),
+        if (model.otherFraction > 0) ...[
+          SizedBox(height: c.space2),
+          CineRoleText('Grey is everything else on this $noun.', c.typeCaption, color: c.colorInk60),
+        ],
         if (note != null) ...[
           SizedBox(height: c.space3),
           Text.rich(
