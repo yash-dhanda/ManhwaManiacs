@@ -8,6 +8,7 @@ import 'package:manhwamaniacs/core/error/error_reporter.dart';
 import 'package:manhwamaniacs/core/network/interceptors/app_version_interceptor.dart';
 import 'package:manhwamaniacs/core/platform/app_icon_switcher.dart';
 import 'package:manhwamaniacs/features/downloads/providers/downloads_lifecycle_gate.dart';
+import 'package:manhwamaniacs/features/reading_widget/reading_widget_gate.dart';
 import 'package:manhwamaniacs/shared/providers/core_providers.dart';
 import 'package:manhwamaniacs/skins/cinematic/cinematic_skin.dart';
 import 'package:manhwamaniacs/skins/skin_audio.dart';
@@ -77,7 +78,9 @@ class _SkinAppState extends ConsumerState<SkinApp> {
         value: skin.overlayStyle(ref),
         child: AppIconPauseListener(
           child: DownloadsLifecycleGate(
-            child: SkinBootCheck(child: skin.wrap(context, child ?? const SizedBox.shrink())),
+            child: ReadingWidgetGate(
+              child: SkinBootCheck(child: skin.wrap(context, child ?? const SizedBox.shrink())),
+            ),
           ),
         ),
       ),
