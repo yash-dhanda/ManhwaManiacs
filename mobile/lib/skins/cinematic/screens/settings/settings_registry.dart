@@ -160,7 +160,7 @@ final List<SettingsSectionDef> allSettingsSections = [
     SettingsRowSpec('guided-advance', 'Guided view auto-advance', keywords: ['pace by words', 'fixed']),
   ], perProfile: true,),
   SettingsSectionDef('storage', 'Downloads & storage', (_) => const StorageSection(), const [
-    SettingsRowSpec('storage-panel', 'Storage', keywords: ['cap', 'retention', 'wi-fi only', 'downloads', 'free up space', 'cache']),
+    SettingsRowSpec('storage-panel', 'Storage', keywords: ['cap', 'retention', 'wi-fi only', 'downloads', 'background', 'lock screen', 'free up space', 'cache']),
   ]),
   SettingsSectionDef('content', 'Content', (_) => const ContentSection(), const [
     SettingsRowSpec('mature', 'Show mature content (18+)', keywords: ['adult', 'nsfw', 'certificate']),
