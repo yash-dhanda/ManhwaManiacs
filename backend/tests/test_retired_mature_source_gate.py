@@ -29,7 +29,7 @@ from services.progress_service import ProgressService
 from tests.test_audit_mature_library_writes import StubMatureSource
 
 RETIRED = "lilymanga"
-INSTALLED_ADULT = "manga18x"
+INSTALLED_ADULT = "manhwaclub"
 SAFE_SRC = "mangadex"
 
 

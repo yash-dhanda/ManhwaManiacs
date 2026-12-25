@@ -102,6 +102,12 @@ void main() {
       expect(coverUrlAtWidth(proxy, 360), '$proxy?w=360');
     });
 
+    test('snaps to the ladder, so near widths share one saved file', () {
+      expect(coverUrlAtWidth(proxy, 405), '$proxy?w=480');
+      expect(coverUrlAtWidth(proxy, 412), '$proxy?w=480');
+      expect(coverUrlAtWidth(proxy, 1080), '$proxy?w=720');
+    });
+
     test('leaves a source\'s own absolute cover URL untouched', () {
       // The same field carries third-party CDN links, some of them signed.
       const cdn = 'https://uploads.mangadex.org/covers/abc/def.jpg?token=xyz';

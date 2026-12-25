@@ -48,7 +48,9 @@ class GlassBarIcon extends StatelessWidget {
             badge != null && badge! > 0 ? '$label, $badge new' : label,
         toggled: toggled,
         tooltip: label,
+        // Inside the circle's top-right (18 px badge, 4 px in from the rim): at the default -6 px it sat on the pill's top edge.
         builder: (context, info) => GlassBadged(
+          offset: const Offset(-4, 4),
           badge: badge != null && badge! > 0 ? GlassBadge.count(badge!) : null,
           child: Center(
               child: iconBuilder?.call(context) ?? Icon(

@@ -35,6 +35,7 @@ import 'package:manhwamaniacs/skins/cinematic/primitives/cine_icon_button.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_not_available_notice.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_notice.dart' show CineNoticeAction;
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_progress.dart';
+import 'package:manhwamaniacs/skins/cinematic/primitives/layout/cine_grid.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/set_heading.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/toasts.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/typed_text.dart';
@@ -271,7 +272,7 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
     );
 
     final cover = sourceSeriesCoverUrl(ref.read(apiBaseUrlProvider), widget.sourceId, widget.seriesKey);
-    final pad = wide ? c.space8 : c.space4;
+    final pad = CineGrid.of(context).left;
     final showActions = st.phase != RecapPhase.none && st.phase != RecapPhase.error;
 
     Widget hover(Widget child, PauseReason pointer, PauseReason focus) => MouseRegion(
@@ -377,7 +378,7 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
                 // Back in every phase (the error slate has no Close), centred on the skip button's line.
                 Positioned(
                   top: top + 16 - cineHitMin(context) / 2,
-                  left: 8,
+                  left: 8 + MediaQuery.viewPaddingOf(context).left,
                   child: SizedBox.square(
                     dimension: cineHitMin(context),
                     child: CineIconButton(label: 'Back', role: CineIconRole.back, variant: CineIconButtonVariant.onArt, onPressed: _close),
@@ -385,7 +386,7 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
                 ),
                 Positioned(
                   top: top,
-                  right: 16,
+                  right: 16 + MediaQuery.viewPaddingOf(context).right,
                   child: CineButton(
                     key: const Key('recap-skip'),
                     label: 'Skip recap →',

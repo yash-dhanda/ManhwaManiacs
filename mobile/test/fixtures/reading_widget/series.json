@@ -1,0 +1,17 @@
+{
+  "series": [
+    {
+      "chapter": "Chapter 12",
+      "cover": "tower.jpg",
+      "link": "maniacs:///reader/src/tower%2Fof-dawn/tower%2F12?page=7",
+      "progress": 0.35,
+      "title": "Tower of Dawn"
+    },
+    {
+      "chapter": "Chapter 5.5",
+      "link": "maniacs:///novels/nv/shadow/5?page=60",
+      "progress": 0.6,
+      "title": "Shadow Slave"
+    }
+  ]
+}

@@ -9,6 +9,7 @@ import 'package:manhwamaniacs/features/downloads/store/downloads_store.dart';
 import 'package:manhwamaniacs/features/downloads/utils/progress_outbox_batch.dart';
 import 'package:manhwamaniacs/features/downloads/utils/progress_outbox_priority.dart';
 import 'package:manhwamaniacs/features/reader/models/reading_progress.dart';
+import 'package:manhwamaniacs/features/reader/providers/private_reading_provider.dart';
 import 'package:manhwamaniacs/features/reader/utils/further_elsewhere.dart';
 import 'package:manhwamaniacs/shared/providers/core_providers.dart';
 import 'package:manhwamaniacs/shared/providers/repository_providers.dart';
@@ -76,9 +77,18 @@ class ProgressOutboxController {
   /// moment the reader was actually on that page, and a push flushed after a
   /// flight has to say so or the server dates a week-old read to now.
   Future<void> save(ProgressPush push) async {
+    if (ref.read(privateReadingProvider)) return;
     final store = ref.read(downloadsStoreProvider);
     if (store == null) return;
-    await store.enqueueProgress(push.stampedAt(DateTime.now().toUtc()));
+    try {
+      await store.enqueueProgress(push.stampedAt(DateTime.now().toUtc()));
+    } catch (error, stackTrace) {
+      // Callers fire this without awaiting (every page turn), so a throw here would surface as an
+      // uncaught async error mid-read: a store closed by a profile switch, a locked database.
+      // The position is lost for this turn only; the next page turn writes a newer one.
+      appLogger.w('progress save failed', error, stackTrace);
+      return;
+    }
     _recordOwn(push);
     _queuedSinceRead++;
     final hold = _holdFlushUntil;

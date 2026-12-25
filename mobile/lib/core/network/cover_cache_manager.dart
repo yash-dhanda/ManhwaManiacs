@@ -21,7 +21,10 @@ import 'package:path_provider/path_provider.dart';
 /// * **30 days stale, then revalidate on every paint.** A cover is immutable for
 ///   a URL, so the validity is a year (see [CoverFileService]).
 class CoverCacheManager extends CacheManager {
-  CoverCacheManager._() : super(_config());
+  CoverCacheManager._() : this._of(_config());
+  CoverCacheManager._of(super.config) : _repo = config.repo;
+
+  final CacheInfoRepository _repo;
 
   /// The one shared instance; created on first use so tests that never paint a
   /// remote cover never touch the platform channels.
@@ -30,13 +33,19 @@ class CoverCacheManager extends CacheManager {
   /// Folder / database name under the application-support directory.
   static const cacheKey = 'mmCovers';
 
-  /// Covers are 96-720 px WebP/JPEG (see `kCoverSnapWidths`), tens of KB each,
-  /// so this is a few hundred MB at the very most and normally far less.
-  static const maxCovers = 3000;
+  /// No real limit, the owner's choice: every source's front covers are kept on
+  /// the phone (`CoverPrefetcher`), at ~40 KB each. The package needs a number.
+  static const maxCovers = 1000000;
 
   /// How long a stored cover is trusted before it is revalidated (ETag, so an
   /// unchanged one costs a 304) and how long an untouched one is kept.
   static const keepFor = Duration(days: 365);
+
+  /// The URL of every cover on the phone, in one query (asking per cover is thousands of them).
+  Future<Set<String>> savedUrls() async {
+    await _repo.open();
+    return {for (final o in await _repo.getAllObjects()) o.url};
+  }
 
   static Config _config() => Config(
         cacheKey,
@@ -93,7 +102,10 @@ class CoverFileService extends FileService {
     FileService? inner,
     this.attempts = 3,
     this.backoff = const Duration(seconds: 1),
-  }) : _inner = inner ?? HttpFileService();
+  }) : _inner = inner ?? HttpFileService() {
+    // Ten by default, which the prefetch would share with the covers on screen.
+    concurrentFetches = 24;
+  }
 
   final FileService _inner;
 

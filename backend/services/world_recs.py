@@ -24,6 +24,7 @@ chapter count, rating, genres, cover and official links. Never descriptions.
 from __future__ import annotations
 
 import difflib
+import hashlib
 import json
 import logging
 import re
@@ -75,10 +76,25 @@ MATCH_RATIO = 0.8
 
 FOR_YOU_LIMIT = 24
 
+#: Titles per page of a Discover listing. Smaller than the genre grid's: the
+#: deck serves ten cards a page, and most of a lane's page is still unserved
+#: when the next request reads it back from the cache.
+LISTING_PAGE_SIZE = 30
+LISTING_SORTS = ("POPULARITY_DESC", "TRENDING_DESC", "SCORE_DESC", "START_DATE_DESC")
+LISTING_STATUSES = ("FINISHED", "RELEASING", "HIATUS", "CANCELLED")
+#: A tag lane keeps only series the tag is a real part of; AniList's default
+#: admits a tag at any rank, which fills a "Revenge" page with series that
+#: mention it once.
+LISTING_TAG_RANK = 50
+
+# ``popularity``, ``startDate`` and ``tags`` ride at the END: ``ai_feedback.
+# anilist_title`` finds a title by the ``"id": N, "title": `` prefix of a cached
+# payload, which holds only while those two stay first.
 _MEDIA_FIELDS = (
     "id title{romaji english native} synonyms format countryOfOrigin status "
     "chapters averageScore genres isAdult coverImage{large} siteUrl "
-    "externalLinks{site url type}"
+    "externalLinks{site url type} popularity startDate{year} "
+    "tags{name rank isMediaSpoiler}"
 )
 _SEARCH_QUERY = (
     "query($s:String){Media(search:$s,type:MANGA){" + _MEDIA_FIELDS + "}}"
@@ -128,6 +144,21 @@ _STATUS = {
 }
 _SOCIAL_SITES = {"twitter", "x", "instagram", "facebook", "youtube", "tiktok"}
 _STRAIGHT = str.maketrans({"\u2019": "'", "\u2018": "'", "\u201c": '"', "\u201d": '"'})
+
+
+def media_tags(media: dict[str, Any], *, spoilers: bool = True) -> list[str]:
+    """A catalog entry's tag names, most relevant first.
+
+    ``spoilers`` False leaves out the tags AniList marks as spoilers for the
+    series, which is what a card may show; filtering uses them all. An entry
+    cached before tags were requested has none, which reads as "no tags"."""
+    nodes = [
+        t for t in media.get("tags") or [] if isinstance(t, dict) and t.get("name")
+    ]
+    if not spoilers:
+        nodes = [t for t in nodes if not t.get("isMediaSpoiler")]
+    nodes.sort(key=lambda t: -(t.get("rank") or 0))
+    return [str(t["name"]) for t in nodes]
 
 
 def _transport() -> httpx.BaseTransport:
@@ -206,6 +237,11 @@ class WorldCatalog:
     def __init__(self, db: Session) -> None:
         self._db = db
         self.failed = False
+        #: Network answers asked for (not cache hits) since this object was
+        #: made: the Discover deck budgets its cold work against it.
+        self.fetches = 0
+        #: When True nothing is fetched; lookups answer from the cache alone.
+        self.offline = False
 
     # --- cache ------------------------------------------------------------
 
@@ -250,8 +286,9 @@ class WorldCatalog:
         raised, so one slow catalog costs a card detail, not the page."""
         found = self._read(list(keys), ttl)
         missing = [k for k in keys if k not in found]
-        if not missing:
+        if not missing or self.offline:
             return found
+        self.fetches += len(missing)
         fresh: dict[str, Any] = {}
         with httpx.Client(
             transport=_transport(),
@@ -308,7 +345,10 @@ class WorldCatalog:
         return out
 
     def recommendations(self, media_ids: list[int]) -> dict[int, list[tuple[int, dict[str, Any]]]]:
-        keys = {f"al:recs:{i}": i for i in media_ids}
+        # ``recs2``: the answers cached under ``al:recs`` carry no tags, and the
+        # Discover deck filters on them (a tag-less entry would pass every
+        # deal-breaker and the prohibited-tag rule).
+        keys = {f"al:recs2:{i}": i for i in media_ids}
         answers = self._lookup(
             keys,
             lambda client, media_id: self._anilist(client, _RECS_QUERY, {"id": media_id}),
@@ -323,6 +363,25 @@ class WorldCatalog:
                 if n.get("mediaRecommendation")
             ]
         return out
+
+    def recs_of(self, media_id: int) -> list[tuple[int, dict[str, Any]]] | None:
+        """``recommendations`` for one id, or ``None`` when the answer is not
+        in hand (offline and uncached, or the catalog failed) -- as opposed to
+        ``[]``, AniList's answer that nobody recommends anything for it."""
+        key = f"al:recs2:{media_id}"
+        answers = self._lookup(
+            {key: media_id},
+            lambda client, mid: self._anilist(client, _RECS_QUERY, {"id": mid}),
+            TTL,
+        )
+        if key not in answers:
+            return None
+        nodes = ((answers[key] or {}).get("recommendations") or {}).get("nodes") or []
+        return [
+            (int(n.get("rating") or 0), n["mediaRecommendation"])
+            for n in nodes
+            if n.get("mediaRecommendation")
+        ]
 
     @staticmethod
     def _anilist_page(client: httpx.Client, args: dict[str, Any]) -> Any:
@@ -376,6 +435,68 @@ class WorldCatalog:
             variables["a"] = False
         key = f"al:genre:{facet}:{match_key(value)}:{page}:{int(adult)}"
         return self._lookup({key: (query, variables)}, self._anilist_list, TRENDING_TTL).get(key) or []
+
+    @staticmethod
+    def _listing_query(args: dict[str, Any], page: int) -> tuple[str, dict[str, Any]]:
+        """GraphQL text and variables for one page of a Discover listing.
+
+        ``args`` is the lane's whole description (``services.discover_feed``);
+        every value is validated here, so a hostile one cannot reach the query
+        text -- only whitelisted words are interpolated, the rest travel as
+        variables."""
+        sort = args.get("sort") if args.get("sort") in LISTING_SORTS else "POPULARITY_DESC"
+        declared = ["$p:Int", "$formats:[MediaFormat]"]
+        filters = [f"sort:[{sort},ID_DESC]", "format_in:$formats"]
+        formats = [f for f in args.get("formats") or [] if f in ("MANGA", "ONE_SHOT", "NOVEL")]
+        variables: dict[str, Any] = {"p": page, "formats": formats or ["MANGA", "ONE_SHOT"]}
+        if args.get("country"):
+            declared.append("$country:CountryCode")
+            filters.append("countryOfOrigin:$country")
+            variables["country"] = str(args["country"])[:2].upper()
+        for facet, var, arg in (("genre_in", "genre", "genre"), ("tag_in", "tag", "tag")):
+            if args.get(arg):
+                declared.append(f"${var}:[String]")
+                filters.append(f"{facet}:${var}")
+                variables[var] = [str(args[arg])[:64]]
+        if args.get("tag"):
+            filters.append(f"minimumTagRank:{LISTING_TAG_RANK}")
+        if args.get("adult") is False:
+            declared.append("$adult:Boolean")
+            filters.append("isAdult:$adult")
+            variables["adult"] = False
+        statuses = [x for x in args.get("status_in") or [] if x in LISTING_STATUSES]
+        if statuses:
+            declared.append("$status:[MediaStatus]")
+            filters.append("status_in:$status")
+            variables["status"] = statuses
+        for key, var, gql, kind in (
+            ("min_score", "minscore", "averageScore_greater", "Int"),
+            ("pop_max", "popmax", "popularity_lesser", "Int"),
+            ("started_after", "after", "startDate_greater", "FuzzyDateInt"),
+            ("started_before", "before", "startDate_lesser", "FuzzyDateInt"),
+        ):
+            if isinstance(args.get(key), int) and not isinstance(args.get(key), bool):
+                declared.append(f"${var}:{kind}")
+                filters.append(f"{gql}:${var}")
+                variables[var] = args[key]
+        query = (
+            f"query({','.join(declared)}){{Page(page:$p,perPage:{LISTING_PAGE_SIZE})"
+            f"{{media(type:MANGA,{','.join(filters)}){{{_MEDIA_FIELDS}}}}}}}"
+        )
+        return query, variables
+
+    def listing(self, args: dict[str, Any], page: int) -> list[dict[str, Any]] | None:
+        """One page (1-based) of the AniList listing ``args`` describes, cached
+        a day. ``[]`` is a real answer -- the listing has ended -- and ``None``
+        means it is not in hand: the catalog could not be asked (``failed`` is
+        then set) or ``offline`` is on and the page is not cached. A caller
+        must not mistake that for the end."""
+        query, variables = self._listing_query(args, page)
+        digest = hashlib.sha1(
+            json.dumps(args, sort_keys=True, default=str).encode()
+        ).hexdigest()[:20]
+        key = f"al:disc:{digest}:{page}"
+        return self._lookup({key: (query, variables)}, self._anilist_list, TRENDING_TTL).get(key)
 
     # --- MangaUpdates -----------------------------------------------------
 
@@ -527,6 +648,7 @@ class WorldRecs:
                     "rating": rating,
                     "rating_count_hint": None,
                     "genres": list(media.get("genres") or [])[:5],
+                    "tags": media_tags(media, spoilers=False)[:8],
                     "cover_url": (media.get("coverImage") or {}).get("large"),
                     "is_adult": bool(media.get("isAdult")),
                     "platforms": platforms,

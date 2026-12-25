@@ -92,6 +92,8 @@ final List<SetupRow> layoutRows = [
       disabledReasons: c.paged
           ? const {}
           : const {1: 'Fit to height works in the paged layouts.', 2: 'Original size works in the paged layouts.'},),
+  (c) => switchRow('setup-crop-borders', 'Crop page borders', c.prefs.cropBorders, (v) => c.profile.put({'cropBorders': v}),
+      description: SavedScope.profile,),
   (c) => c.tablet
       ? const SizedBox.shrink()
       : slugRow('setup-side-margin', 'Side margin', [for (final m in _margins) CineSlug('$m', '$m %')], '${c.prefs.sideMarginPct}',

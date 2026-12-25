@@ -1,0 +1,62 @@
+name: iOS compile check
+
+# Compiles the iOS app for the feature branches and keeps the .ipa as a run artifact. It publishes nothing: no release,
+# so nothing here can reach a phone by itself (ios-build.yml does that).
+
+on:
+  push:
+    branches:
+      - 'claude/ios-*'
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/ios-check.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.6'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build
+        # The tail goes out as annotations, which can be read without signing in.
+        run: |
+          set -o pipefail
+          NAME="$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml | head -1)"
+          flutter build ios --release --no-codesign --no-tree-shake-icons \
+            --build-name="$NAME" --build-number="$((2000 + GITHUB_RUN_NUMBER))" \
+            --dart-define=FLAVOR=prod --dart-define=API_URL=https://app.manhwamaniacs.xyz \
+            2>&1 | tee "$RUNNER_TEMP/build.log" && exit 0
+          grep -E "error:|Error" "$RUNNER_TEMP/build.log" | sort -u | head -30 | while IFS= read -r l; do echo "::error::$l"; done
+          tail -15 "$RUNNER_TEMP/build.log" | while IFS= read -r l; do echo "::error::$l"; done
+          exit 1
+      - name: Package
+        run: |
+          cd build/ios/iphoneos
+          bash "$GITHUB_WORKSPACE/mobile/ios/sign-for-sideload.sh" Runner.app
+          /usr/libexec/PlistBuddy -c "Print" Runner.app/PlugIns/ManiacsWidgets.appex/Info.plist
+          mkdir -p Payload && cp -r Runner.app Payload/Runner.app
+          zip -qr9 ManhwaManiacs.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ManhwaManiacs-check-ipa
+          path: mobile/build/ios/iphoneos/ManhwaManiacs.ipa
+          retention-days: 14

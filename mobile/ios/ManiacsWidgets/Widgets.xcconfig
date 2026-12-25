@@ -1,0 +1,2 @@
+// Only the version numbers: the app's own files would pull its pods into the widgets.
+#include "../Flutter/Generated.xcconfig"

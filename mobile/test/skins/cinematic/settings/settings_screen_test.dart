@@ -241,4 +241,12 @@ void main() {
     expect(parentSectionOf('security'), 'profile');
     expect(parentSectionOf('backup'), 'admin');
   });
+
+  test('the search offers the iPhone notices row on an iPhone only', () {
+    List<String> ids({required bool ios}) => [
+          for (final r in searchRows(SettingsEnv(admin: false, novels: false, clientDownloads: true, tablet: false, android: !ios, ios: ios))) r.id,
+        ];
+    expect(ids(ios: true), contains('notify-iphone'));
+    expect(ids(ios: false), isNot(contains('notify-iphone')));
+  });
 }

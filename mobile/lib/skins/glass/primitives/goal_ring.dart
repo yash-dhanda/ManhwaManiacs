@@ -89,7 +89,7 @@ class _GlassGoalRingState extends ConsumerState<GlassGoalRing> with SingleTicker
                   animation: _close,
                   builder: (context, _) {
                     final closing = _close.value;
-                    Color color = gt.colorStreak.withValues(alpha: 0.8);
+                    Color color = gt.colorStreak.withValues(alpha: 0.95);
                     var value = v;
                     if (_met) {
                       value = 1;

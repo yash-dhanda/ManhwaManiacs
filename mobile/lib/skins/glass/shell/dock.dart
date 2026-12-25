@@ -62,7 +62,7 @@ final glassDockBadgesProvider = Provider<GlassDockBadges>((ref) {
   return GlassDockBadges(homeDot: unread > 0, libraryCount: downloads, youDot: letters.any((l) => l.state == LetterState.newLetter));
 });
 
-/// The floating dock (glass 7.15): a 64 px `glassRegular` capsule with four tabs and a droplet, the 50 px search orb and the
+/// The floating dock (glass 7.15): a 64 px `glassRegular` capsule with four tabs and a droplet, a search segment at its end, and the
 /// accessory, one `SkinGlassGroup` layer. It minimises on scroll, hides in readers, takeovers, full-height sheets and while the
 /// keyboard is open, and its droplet follows a drag.
 class GlassDock extends ConsumerStatefulWidget {
@@ -125,8 +125,8 @@ class _GlassDockState extends ConsumerState<GlassDock> with TickerProviderStateM
     setState(() {});
   }
 
-  void _dragUpdate(DragUpdateDetails d, double dockWidth) {
-    final tabW = dockWidth / 4;
+  void _dragUpdate(DragUpdateDetails d, double tabsWidth) {
+    final tabW = tabsWidth / 4;
     final x = (d.localPosition.dx / tabW - 0.5);
     // Rubber-band at most 18 px past the first and last tab.
     const lo = 0.0, hi = 3.0;
@@ -142,13 +142,15 @@ class _GlassDockState extends ConsumerState<GlassDock> with TickerProviderStateM
       _scrubTab = tab;
       unawaited(ref.read(glassHapticsProvider).fire(HapticEvent.navScrub));
     }
+    // The finger is in the search segment (it starts half a tab past the last tab's centre) from `over` > tabW / 2; the droplet
+    // has merged into it half way across.
     final over = (x - hi) * tabW; // px past the last tab's centre
-    final merge = ((over - 20) / 28).clamp(0.0, 1.0);
+    final merge = ((over - tabW / 2) / (kSearchCell / 2)).clamp(0.0, 1.0);
     if (merge != _merge) setState(() => _merge = merge);
   }
 
-  void _dragEnd(DragEndDetails d, double dockWidth) {
-    final tabW = dockWidth / 4;
+  void _dragEnd(DragEndDetails d, double tabsWidth) {
+    final tabW = tabsWidth / 4;
     final vx = d.velocity.pixelsPerSecond.dx;
     _dragging = false;
     if (_merge > 0.6) {
@@ -186,9 +188,12 @@ class _GlassDockState extends ConsumerState<GlassDock> with TickerProviderStateM
       animation: Listenable.merge([_min, _hide, _pos]),
       builder: (context, _) {
         final m = _min.value.clamp(0.0, 1.0);
-        final dockW = lerpDouble2(frameW - 8 - kSearchOrb, kDockMinHeight, m);
+        final dockW = lerpDouble2(frameW, kDockMinHeight, m);
         final dockH = lerpDouble2(kDockHeight, kDockMinHeight, m);
-        _tabWidth = dockW / 4;
+        _tabWidth = (dockW - kSearchCell) / 4;
+        // Expanded, search is the dock's last segment; the 50 px circle of its own exists only once the dock has minimised (the
+        // accessory is inline between them by then), so the common state is one glass shape fewer.
+        final searchOrb = m > 0.9;
         final accW = lerpDouble2(frameW, frameW - kDockMinHeight - kSearchOrb - 16, m);
         final accH = lerpDouble2(kAccessoryHeight, kDockMinHeight, m);
         final fullH = kDockHeight + (showAcc ? kAccessoryGap + kAccessoryHeight : 0);
@@ -198,10 +203,10 @@ class _GlassDockState extends ConsumerState<GlassDock> with TickerProviderStateM
         if (hideT > 0.98) return const SizedBox.shrink();
         final shapes = <SkinGlassShape>[
           SkinGlassShape(size: Size(dockW, dockH), child: _dockBody(context, dockW, dockH, m, badges, assistive)),
-          SkinGlassShape(size: const Size.square(kSearchOrb), shape: const GlassShape.circle(), child: GlassSearchOrbBody(onTap: widget.onSearch ?? () => openGlassSearch(ref))),
+          if (searchOrb) SkinGlassShape(size: const Size.square(kSearchOrb), shape: const GlassShape.circle(), child: GlassSearchOrbBody(onTap: widget.onSearch ?? () => openGlassSearch(ref))),
           if (showAcc) SkinGlassShape(size: Size(accW, accH), child: GlassAccessoryBody(state: acc, minimised: m > 0.5)),
         ];
-        final aligns = <Alignment>[Alignment.bottomLeft, Alignment.bottomRight, if (showAcc) Alignment(0, lerpDouble2(-1, 1, m))];
+        final aligns = <Alignment>[Alignment.bottomLeft, if (searchOrb) Alignment.bottomRight, if (showAcc) Alignment(0, lerpDouble2(-1, 1, m))];
         return Positioned(
           left: kDockInset,
           right: kDockInset,
@@ -217,7 +222,6 @@ class _GlassDockState extends ConsumerState<GlassDock> with TickerProviderStateM
                 clipBehavior: Clip.none,
                 children: [
                   Positioned.fill(child: SkinGlassGroup(shapes: shapes, aligns: aligns, height: groupH, debugLabel: 'GlassDock')),
-                  if (_merge > 0) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _NeckPainter(progress: _merge, dockRight: dockW, orbLeft: frameW - kSearchOrb, y: groupH - kSearchOrb / 2)))),
                 ],
               ),
             ),
@@ -239,18 +243,19 @@ class _GlassDockState extends ConsumerState<GlassDock> with TickerProviderStateM
         builder: (context, info) => Center(child: _tabIcon(t, true, info.states.pressed)),
       );
     }
-    final tabW = w / 4;
+    final tabsW = w - kSearchCell;
+    final tabW = tabsW / 4;
     // The droplet is 56 wide at 1x and always clears its widest label by 8 px a side (labels clamp at 1.25 so four fit a 375 px
     // dock; from 1.6 they hide), within its tab.
-    final labelW = [for (final l in _tabLabels) measureText(context, l, roleStyle(context, gt.typeTabLabel, onGlass: true, wght: 700, maxScale: kDockLabelMaxScale)).width].reduce(math.max);
+    final labelW = [for (final l in _tabLabels) measureText(context, l, roleStyle(context, gt.typeTabLabel, onGlass: true, wght: 600, maxScale: kDockLabelMaxScale)).width].reduce(math.max);
     final dropW = math.min(math.max(56.0, labelW + 16), tabW - 4);
     return Listener(
       onPointerDown: (_) => _catch(),
       child: GestureDetector(
         behavior: HitTestBehavior.translucent,
         onHorizontalDragStart: _dragStart,
-        onHorizontalDragUpdate: (d) => _dragUpdate(d, w),
-        onHorizontalDragEnd: (d) => _dragEnd(d, w),
+        onHorizontalDragUpdate: (d) => _dragUpdate(d, tabsW),
+        onHorizontalDragEnd: (d) => _dragEnd(d, tabsW),
         child: Stack(
           children: [
             // The droplet: a clear capsule under the active tab.
@@ -282,6 +287,9 @@ class _GlassDockState extends ConsumerState<GlassDock> with TickerProviderStateM
                       onMenu: (anchor) => unawaited(showGlassMenu(context, anchor: anchor, title: glassTabName(t), entries: dockMenuEntries(t, ref, context, anchor))),
                     ),
                   ),
+                // The last segment: search. It never takes the droplet (opening search is not a tab), but a droplet dragged into it
+                // opens search on release.
+                SizedBox(width: kSearchCell, child: GlassSearchOrbBody(segment: true, lit: _merge > 0.3, onTap: widget.onSearch ?? () => openGlassSearch(ref))),
               ],
             ),
           ],
@@ -340,7 +348,7 @@ class _DockTab extends ConsumerWidget {
               label,
               maxLines: 1,
               textScaler: TextScaler.noScaling,
-              style: roleStyle(context, gt.typeTabLabel, onGlass: true, wght: selected ? 700 : 600, maxScale: kDockLabelMaxScale).copyWith(color: gt.colorOnGlass),
+              style: roleStyle(context, gt.typeTabLabel, onGlass: true, wght: 600, maxScale: kDockLabelMaxScale).copyWith(color: gt.colorOnGlass),
             ),
           ],
         );
@@ -349,8 +357,6 @@ class _DockTab extends ConsumerWidget {
   }
 }
 
-/// The dock's tab labels stop growing at 1.25x: four labels fit a 375 px dock with air between them.
-const double kDockLabelMaxScale = 1.25;
 
 class _DropletPainter extends CustomPainter {
   const _DropletPainter({required this.pos, required this.tabW, required this.width, required this.height, required this.velocity, required this.lifted, required this.tint});
@@ -375,23 +381,4 @@ class _DropletPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DropletPainter o) => o.pos != pos || o.velocity != velocity || o.lifted != lifted || o.tabW != tabW || o.width != width;
-}
-
-class _NeckPainter extends CustomPainter {
-  const _NeckPainter({required this.progress, required this.dockRight, required this.orbLeft, required this.y});
-  final double progress;
-  final double dockRight;
-  final double orbLeft;
-  final double y;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // A metaball neck between the droplet at the dock's end and the orb (the gap is 8 px; the neck thins as it lengthens).
-    final thick = 26 * progress;
-    final r = RRect.fromRectAndRadius(Rect.fromLTRB(dockRight - 12, y - thick / 2, orbLeft + 12, y + thick / 2), Radius.circular(thick / 2));
-    canvas.drawRRect(r, Paint()..color = Color.fromRGBO(255, 255, 255, 0.14 * progress));
-  }
-
-  @override
-  bool shouldRepaint(_NeckPainter o) => o.progress != progress;
 }

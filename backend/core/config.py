@@ -11,7 +11,7 @@ import os
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr
 
 # backend/core/config.py -> parents[2] == repo root
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -170,17 +170,15 @@ class Settings(BaseModel):
     cover_cache_ttl_minutes: int = 30 * 24 * 60
     # HARD disk ceiling for the whole rendered-cover cache. Least-recently-used
     # rows are deleted until the total is back under it, so this number is the
-    # worst case, not an estimate: 256 MB of stored bytes against a ~20 GB VPS
-    # budget (measured, the SQLite file runs ~2.5% above the payload once the
-    # PK and last_used_at indexes are counted, so ~264 MB of actual disk).
-    # Measured on the VPS, a cover rendered at the 360 px grid width averages
-    # 44 KB and one at 160 px averages 12 KB, so this budget holds roughly
-    # 6,000 grid-sized covers or 21,000 thumbnails — far more distinct series
-    # than this instance will ever browse.
+    # worst case, not an estimate: 1 GB of stored bytes (measured, the SQLite
+    # file runs ~2.5% above the payload once the PK and last_used_at indexes
+    # are counted). Measured on the VPS, a cover rendered for a grid averages
+    # 44 KB, so this holds roughly 24,000 of them: every source's front pages
+    # (``cover_warm_service``, ~5,000) plus what people browse to.
     # Bounded by bytes rather than rows (as the JSON caches are) because these
     # rows are binary and uneven. <=0 disables the ceiling.
     # MM_COVER_CACHE_MAX_BYTES.
-    cover_cache_max_bytes: int = 256 * 1024 * 1024
+    cover_cache_max_bytes: int = 1024 * 1024 * 1024
     # Per-row ceiling. A cover rendered at <=720 px that still encodes larger
     # than this is pathological; it is still SERVED, just never stored, so one
     # weird source cannot eat the whole budget. MM_COVER_CACHE_MAX_ROW_BYTES.
@@ -299,6 +297,24 @@ class Settings(BaseModel):
     rate_limit_bootstrap_status: str = "30/minute;240/hour"
     rate_limit_import: str = "5/minute"
     rate_limit_sources: str = "60/minute"
+    # The cover proxy gets its own bucket (MM_RATE_LIMIT_IMAGES). It shared
+    # ``sources`` at 60/minute, and a request there is one image, not one page
+    # of a catalogue: a grid of covers ran past the limit and the 429s showed
+    # as broken images that loaded on a second tap.
+    #
+    # 1500 a minute (25 a second) is the figure production already ran the
+    # shared bucket at (MM_RATE_LIMIT_SOURCES in ops/vps/docker-compose.yml).
+    # Page images have their own, per-source bucket below.
+    rate_limit_images: str = "1500/minute"
+
+    # The page-image proxy (GET /sources/{source}/pages/{page}/image) is charged
+    # to its own bucket, counted PER SOURCE (key: client IP + source id), so a
+    # burst of downloads from one site neither starves another site's reader
+    # nor browsing nor covers. A single chapter is 20-110 images, and the
+    # reader prefetches ahead while the app saves the next chapter. The bytes
+    # come from the sources' CDNs, not their APIs, so this is about protecting
+    # the VPS, not the sites. MM_RATE_LIMIT_PAGE_IMAGES.
+    rate_limit_page_images: str = "1500/minute"
     # The bulk window endpoints (POST /reader/chapters/manifest, POST
     # /novels/chapters) get their own, much tighter bucket: one request there
     # costs up to ``*_bulk_max_chapters`` upstream scrapes, so it is worth
@@ -331,6 +347,19 @@ class Settings(BaseModel):
     # empty string to fall back to X-Forwarded-For / the socket peer (e.g. a
     # deployment with no CDN in front). See core.rate_limit.client_ip.
     trusted_client_ip_header: str = "cf-connecting-ip"
+
+    # Alternate egress (connectors/http/egress.py): a forward proxy on a second
+    # server that selected sources' outbound requests go through, for sources
+    # that refuse the production VPS's datacenter address. EMPTY MEANS OFF.
+    # MM_ALT_EGRESS_PROXY is an http:// or https:// URL with an explicit port
+    # and usually a credential (http://user:pass@203.0.113.7:3128), so it is a
+    # SecretStr: repr, model_dump and logs show a mask, never the value. It is
+    # validated at load and a malformed value stops the boot rather than
+    # quietly falling back to direct egress. MM_ALT_EGRESS_SOURCES lists the
+    # source ids routed through it; with no proxy it has no effect. Environment
+    # only -- neither is read from settings.json. Read once per process.
+    alt_egress_proxy: SecretStr = SecretStr("")
+    alt_egress_sources: tuple[str, ...] = ()
 
 
 @lru_cache
@@ -436,6 +465,8 @@ def get_settings() -> Settings:
         ("MM_RATE_LIMIT_BOOTSTRAP_STATUS", "rate_limit_bootstrap_status"),
         ("MM_RATE_LIMIT_IMPORT", "rate_limit_import"),
         ("MM_RATE_LIMIT_SOURCES", "rate_limit_sources"),
+        ("MM_RATE_LIMIT_IMAGES", "rate_limit_images"),
+        ("MM_RATE_LIMIT_PAGE_IMAGES", "rate_limit_page_images"),
         ("MM_RATE_LIMIT_BULK", "rate_limit_bulk"),
         ("MM_RATE_LIMIT_OCR", "rate_limit_ocr"),
         ("MM_RATE_LIMIT_SUGGEST", "rate_limit_suggest"),
@@ -448,6 +479,17 @@ def get_settings() -> Settings:
         # Empty is meaningful here ("no trusted header"), so this one tests for
         # presence rather than truthiness.
         data["trusted_client_ip_header"] = client_ip_header_override.strip()
+
+    # Alternate egress. Environment only: a credential has no business in
+    # settings.json, which is persisted and served back by the settings API.
+    # Validated HERE, not in a pydantic validator, because a ValidationError
+    # prints the rejected input -- the credential -- into the boot log.
+    data.pop("alt_egress_proxy", None)
+    data.pop("alt_egress_sources", None)
+    from core.egress_config import parse_proxy_url, parse_source_ids
+
+    data["alt_egress_proxy"] = SecretStr(parse_proxy_url(os.getenv("MM_ALT_EGRESS_PROXY")))
+    data["alt_egress_sources"] = parse_source_ids(os.getenv("MM_ALT_EGRESS_SOURCES"))
 
     data.pop("version", None)  # runtime-only: always the release's own
     return Settings(**data)

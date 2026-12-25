@@ -128,7 +128,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> with SingleTicker
     final scope = ref.watch(contentModeScopeProvider);
     final now = ref.watch(clockProvider)();
     final apiBase = ref.watch(apiBaseUrlProvider);
-    final grid = CineGrid.of(context);
+    final grid = CineGrid.page(context);
     final wide = MediaQuery.sizeOf(context).width >= 600;
     final pages = async.valueOrNull;
     final tagged = <(int, ReadingHistoryItem)>[];

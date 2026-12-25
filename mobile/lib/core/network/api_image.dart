@@ -58,10 +58,8 @@ String resolveApiResourceUrl(String apiBaseUrl, String pathOrUrl) {
 /// landscape without a cap. Past this a cover is asking for more detail than
 /// any screen here can show.
 ///
-/// This is a ceiling, not a size. The backend owns the width ladder and snaps
-/// whatever arrives onto it, so the ladder is deliberately not repeated on
-/// this side — a client that mirrored it would have to be redeployed to
-/// benefit from a new rung.
+/// This is a ceiling, not a size: [coverUrlAtWidth] snaps what is asked for
+/// to [kCoverSnapWidths].
 const int kMaxCoverRequestWidth = 1080;
 
 /// The `?w=` a cover slot [logicalWidth] logical pixels wide should ask for at
@@ -94,9 +92,13 @@ int? coverRequestWidth(double? logicalWidth, double devicePixelRatio) {
 /// that is not literally the proxy route is left exactly as published. It also
 /// makes this idempotent: a URL that already carries `?w=` no longer ends in
 /// `/cover`.
+///
+/// The width is snapped to the server's ladder, which answers any width with
+/// one of six images. The URL is the key of the on-device cache, so asking for
+/// 412 on one screen and 405 on the next downloaded the same picture twice.
 String coverUrlAtWidth(String url, int? width) {
   if (width == null || !url.endsWith('/cover')) return url;
-  return '$url?w=$width';
+  return '$url?w=${_ladderStep(width)}';
 }
 
 /// The cover width ladder a slot snaps to (cinematic 7.7): the nearest step at
@@ -106,8 +108,7 @@ const List<int> kCoverSnapWidths = [96, 160, 240, 360, 480, 720];
 int snappedCoverWidth(double logicalWidth, double devicePixelRatio) {
   final px = logicalWidth * devicePixelRatio;
   if (!px.isFinite || px <= 0) return kCoverSnapWidths.last;
-  for (final w in kCoverSnapWidths) {
-    if (px <= w) return w;
-  }
-  return kCoverSnapWidths.last;
+  return _ladderStep(px);
 }
+
+int _ladderStep(num px) => kCoverSnapWidths.firstWhere((w) => px <= w, orElse: () => kCoverSnapWidths.last);

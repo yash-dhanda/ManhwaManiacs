@@ -1,9 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:manhwamaniacs/core/error/app_error.dart';
 import 'package:manhwamaniacs/core/error/not_available.dart';
 import 'package:manhwamaniacs/skins/cinematic/motion.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_not_available_notice.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_notice.dart';
+import 'package:manhwamaniacs/skins/cinematic/primitives/layout/cine_grid.dart';
 import 'package:manhwamaniacs/skins/cinematic/tokens.g.dart';
 
 const List<int> _ragged = [92, 78, 96, 64, 88];
@@ -159,5 +162,5 @@ class _Pad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 24), child: child,);
+      padding: EdgeInsets.symmetric(horizontal: math.max(24, CineGrid.of(context).left)), child: child,);
 }

@@ -93,7 +93,7 @@ class _State extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.cine;
-    final grid = CineGrid.of(context);
+    final grid = CineGrid.page(context);
     Widget notice;
     final e = error;
     if (e is ApiError && e.code == 'circle_member_not_sharing') {
@@ -167,7 +167,7 @@ class _Body extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.cine;
-    final grid = CineGrid.of(context);
+    final grid = CineGrid.page(context);
     final p = page;
     final now = p.now;
     final rails = <Widget>[];

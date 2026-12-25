@@ -5,10 +5,17 @@ from __future__ import annotations
 import json
 import threading
 import time
+import urllib.parse
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 import httpx
 
+from connectors.http import egress
+from connectors.http.browser_transport import BrowserFallbackTransport
+from connectors.http.pacing import Cooldown, retry_after_seconds
 from connectors.http.redirect_policy import (
     allowed_redirect_hosts,
     redirect_rejection_reason,
@@ -99,6 +106,104 @@ def is_retryable(exc: BaseException | None) -> bool:
     return status in RETRYABLE_STATUS
 
 
+class ResponseTooLargeError(ConnectorHttpError):
+    """A body went past the byte ceiling the caller set; reading stopped there.
+
+    Never retried: a second attempt streams the same oversize body again.
+    """
+
+    def __init__(self, max_bytes: int) -> None:
+        super().__init__(
+            f"Response body exceeds {max_bytes} bytes.", retryable=False
+        )
+        self.max_bytes = max_bytes
+
+
+#: The byte ceiling for the body ``get_bytes`` is about to read, set by the
+#: image proxy around a connector's ``fetch_proxied_image``. A context variable
+#: because that hook is implemented by ~10 connectors, each of which calls
+#: ``get_bytes`` its own way; the proxy sets the ceiling once and every one of
+#: them inherits it. ``None`` means "no ceiling" (a catalog or ebook download).
+_body_cap: ContextVar[int | None] = ContextVar("connector_body_cap", default=None)
+
+
+@contextmanager
+def body_byte_cap(max_bytes: int | None) -> Iterator[None]:
+    """Cap every ``get_bytes`` made inside this block that names no cap itself."""
+    token = _body_cap.set(max_bytes)
+    try:
+        yield
+    finally:
+        _body_cap.reset(token)
+
+
+def resolve_body_cap(max_bytes: int | None) -> int | None:
+    return max_bytes if max_bytes is not None else _body_cap.get()
+
+
+def read_capped(chunks: Iterable[bytes], declared: str | None, max_bytes: int) -> bytes:
+    """Collect a streamed body, giving up the moment it passes ``max_bytes``.
+
+    ``declared`` is the ``Content-Length`` header: an honest oversize upstream
+    is refused before a byte is read. A dishonest or chunked one is stopped by
+    the running total, so at most one chunk past the ceiling is ever held.
+    """
+    if declared and declared.strip().isdigit() and int(declared) > max_bytes:
+        raise ResponseTooLargeError(max_bytes)
+    body = bytearray()
+    for chunk in chunks:
+        body.extend(chunk)
+        if len(body) > max_bytes:
+            raise ResponseTooLargeError(max_bytes)
+    return bytes(body)
+
+
+class _DeadlineStream(httpx.SyncByteStream):
+    """A response body that gives up once its wall-clock budget is spent.
+
+    httpx's timeouts apply to each socket read, not to the request, so a host
+    that sends a byte every few seconds is never "slow" by their measure and
+    one fetch can run for hours. This raises ``httpx.ReadTimeout`` between
+    chunks once the budget is gone, which the callers' retry loops already
+    treat like any other timeout.
+    """
+
+    def __init__(self, inner: httpx.SyncByteStream, budget: float) -> None:
+        self._inner = inner
+        self._deadline = time.monotonic() + budget
+        self._budget = budget
+
+    def __iter__(self) -> Iterator[bytes]:
+        for chunk in self._inner:
+            yield chunk
+            if time.monotonic() > self._deadline:
+                raise httpx.ReadTimeout(
+                    f"Response body not complete within {self._budget:.0f}s."
+                )
+
+    def close(self) -> None:
+        self._inner.close()
+
+
+def ascii_headers(headers: dict[str, str] | None) -> dict[str, str] | None:
+    """``headers`` with any non-ASCII value percent-encoded, or ``None`` if empty.
+
+    A ``Referer`` built from a series key can hold emoji or kana, and httpx
+    encodes header values as ASCII: it raised ``UnicodeEncodeError``, which is
+    not an HTTP error, so the series page answered 500 (222 times in one week
+    on apcomics). ``safe`` keeps every ASCII character, so a value that was
+    already valid goes out unchanged.
+    """
+    if not headers:
+        return None
+    return {
+        name: value
+        if value.isascii()
+        else urllib.parse.quote(value, safe="".join(map(chr, range(33, 127))))
+        for name, value in headers.items()
+    }
+
+
 class SyncConnectorHttpClient:
     """Sync HTTP client with retries for connector implementations."""
 
@@ -113,9 +218,17 @@ class SyncConnectorHttpClient:
         user_agent: str = DEFAULT_USER_AGENT,
         headers: dict[str, str] | None = None,
         extra_redirect_hosts: frozenset[str] | set[str] | None = None,
+        total_timeout: float | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
         self._timeout = timeout
+        # Wall-clock budget for one response body, per attempt. ``timeout`` is
+        # per socket read; this is what stops a trickle (see ``_DeadlineStream``).
+        # Scaled from it so the connectors that raised ``timeout`` for a big
+        # download (an EPUB, the Gutenberg catalog) get proportionally longer.
+        self._total_timeout = (
+            total_timeout if total_timeout is not None else max(4 * timeout, 60.0)
+        )
         self._max_retries = max_retries
         self._min_interval = min_interval
         # How many requests may leave together before the interval applies.
@@ -125,6 +238,10 @@ class SyncConnectorHttpClient:
         self._tokens = float(self._burst)
         self._token_clock = time.monotonic()
         self._rate_lock = threading.Lock()
+        self._seen_cooldown_epoch = 0
+        # Shared by every thread using this client: a 429 on one parks all of
+        # them (see connectors/http/pacing.py), not just the unlucky caller.
+        self._cooldown = Cooldown()
         request_headers = {
             "User-Agent": user_agent,
             "Accept": "application/json",
@@ -144,7 +261,11 @@ class SyncConnectorHttpClient:
             timeout=self._timeout,
             headers=request_headers,
             follow_redirects=True,
-            event_hooks={"response": [self._guard_redirect]},
+            event_hooks={"response": [self._guard_redirect, self._bound_body]},
+            # A source routed through the alternate egress gets its proxy (which
+            # also overrides the HTTPS_PROXY environment); every other one gets
+            # the transport that retries a Cloudflare refusal as a browser.
+            **(egress.httpx_kwargs() or {"transport": BrowserFallbackTransport()}),
         )
 
     def _guard_redirect(self, response: httpx.Response) -> None:
@@ -155,6 +276,10 @@ class SyncConnectorHttpClient:
         reason = redirect_rejection_reason(target, self._redirect_hosts)
         if reason:
             raise ConnectorHttpError(f"Redirect blocked ({reason}).")
+
+    def _bound_body(self, response: httpx.Response) -> None:
+        """Put a wall-clock budget on the body that is about to be read."""
+        response.stream = _DeadlineStream(response.stream, self._total_timeout)  # type: ignore[assignment]
 
     def _rate_limit(self) -> None:
         """Space requests out, allowing up to ``burst`` of them to go at once.
@@ -172,39 +297,52 @@ class SyncConnectorHttpClient:
         together and then refills at exactly the same long-run rate, so the
         politeness budget the interval encodes is unchanged.
         """
+        self._cooldown.wait()
         if self._min_interval <= 0:
             return
         while True:
+            # Re-checked every pass: a thread that slept for its token must
+            # not send into a cooldown another thread started meanwhile.
+            self._cooldown.wait()
             with self._rate_lock:
                 now = time.monotonic()
+                epoch = self._cooldown.epoch
+                if epoch != self._seen_cooldown_epoch:
+                    # A cooldown happened since we last looked: drain the
+                    # bucket so its end does not release a full burst at once.
+                    self._seen_cooldown_epoch = epoch
+                    self._tokens = 0.0
+                    self._token_clock = now
                 # Refill: one token per min_interval, capped at the burst size.
                 self._tokens = min(
                     float(self._burst),
                     self._tokens + (now - self._token_clock) / self._min_interval,
                 )
                 self._token_clock = now
-                if self._tokens >= 1.0:
+                if self._cooldown.remaining() > 0:
+                    wait = 0.0
+                elif self._tokens >= 1.0:
                     self._tokens -= 1.0
                     return
-                wait = (1.0 - self._tokens) * self._min_interval
+                else:
+                    wait = (1.0 - self._tokens) * self._min_interval
             # Slept OUTSIDE the lock, so waiting threads do not serialize on
             # each other's sleeps the way the old gap-based limiter did.
-            time.sleep(wait)
+            if wait > 0:
+                time.sleep(wait)
 
     def _retry_sleep(self, attempt: int, response: httpx.Response | None = None) -> None:
         if response is not None and response.status_code == 429:
-            retry_after = response.headers.get("Retry-After")
-            if retry_after:
-                try:
-                    # Clamped: an origin is free to ask for an hour, and a
-                    # request thread parked that long is a hang, not a retry.
-                    time.sleep(
-                        min(MAX_RETRY_AFTER_SECONDS, max(float(retry_after), 1.0))
-                    )
-                    return
-                except ValueError:
-                    pass
-            time.sleep(min(MAX_RETRY_AFTER_SECONDS, 1.5 * (2**attempt)))
+            delay = min(MAX_RETRY_AFTER_SECONDS, 1.5 * (2**attempt))
+            asked = retry_after_seconds(response.headers)
+            if asked is not None:
+                # Clamped: an origin is free to ask for an hour, and a
+                # request thread parked that long is a hang, not a retry.
+                delay = min(MAX_RETRY_AFTER_SECONDS, max(asked, 1.0))
+            # Every other thread of this client waits it out too, so a batch
+            # of workers does not each retry on its own clock and re-trip it.
+            self._cooldown.start(delay)
+            time.sleep(delay)
             return
         time.sleep(0.5 * (2**attempt))
 
@@ -223,6 +361,12 @@ class SyncConnectorHttpClient:
                 if response.status_code in RETRYABLE_STATUS:
                     if attempt + 1 < self._max_retries:
                         self._retry_sleep(attempt, response)
+                    elif response.status_code == 429:
+                        # Out of attempts, but the next caller still must not
+                        # walk straight back into the limiter.
+                        self._cooldown.start(
+                            min(MAX_RETRY_AFTER_SECONDS, retry_after_seconds(response.headers) or 5.0)
+                        )
                     raise ConnectorHttpError(
                         f"Retryable HTTP {response.status_code}",
                         status_code=response.status_code,
@@ -262,6 +406,12 @@ class SyncConnectorHttpClient:
                 if response.status_code in RETRYABLE_STATUS:
                     if attempt + 1 < self._max_retries:
                         self._retry_sleep(attempt, response)
+                    elif response.status_code == 429:
+                        # Out of attempts, but the next caller still must not
+                        # walk straight back into the limiter.
+                        self._cooldown.start(
+                            min(MAX_RETRY_AFTER_SECONDS, retry_after_seconds(response.headers) or 5.0)
+                        )
                     raise ConnectorHttpError(
                         f"Retryable HTTP {response.status_code}",
                         status_code=response.status_code,
@@ -356,7 +506,7 @@ class SyncConnectorHttpClient:
             self._rate_limit()
             try:
                 response = self._client.post(
-                    path, data=data or {}, headers=extra_headers or None
+                    path, data=data or {}, headers=ascii_headers(extra_headers)
                 )
                 if response.status_code in RETRYABLE_STATUS:
                     raise ConnectorHttpError(
@@ -378,21 +528,47 @@ class SyncConnectorHttpClient:
             message, status_code=status_of(last_error)
         ) from last_error
 
-    def get_bytes(self, url: str) -> tuple[str, bytes]:
+    def get_bytes(
+        self, url: str, *, max_bytes: int | None = None
+    ) -> tuple[str, bytes]:
+        """GET a binary resource; with a ceiling, stream it and stop at the ceiling.
+
+        ``max_bytes`` (or the ceiling an enclosing ``body_byte_cap`` set) turns
+        a hostile upstream's endless body into a ``ResponseTooLargeError`` after
+        about one chunk past it, instead of the whole thing buffered here.
+        """
+        max_bytes = resolve_body_cap(max_bytes)
         last_error: Exception | None = None
 
         for attempt in range(self._max_retries):
             self._rate_limit()
             try:
-                response = self._client.get(url)
-                if response.status_code in RETRYABLE_STATUS:
-                    raise ConnectorHttpError(
-                        f"Retryable HTTP {response.status_code}",
-                        status_code=response.status_code,
+                if max_bytes is None:
+                    response = self._client.get(url)
+                    if response.status_code in RETRYABLE_STATUS:
+                        raise ConnectorHttpError(
+                            f"Retryable HTTP {response.status_code}",
+                            status_code=response.status_code,
+                        )
+                    response.raise_for_status()
+                    media_type = response.headers.get("content-type", "image/jpeg").split(";")[0]
+                    return media_type, response.content
+                with self._client.stream("GET", url) as response:
+                    if response.status_code in RETRYABLE_STATUS:
+                        raise ConnectorHttpError(
+                            f"Retryable HTTP {response.status_code}",
+                            status_code=response.status_code,
+                        )
+                    response.raise_for_status()
+                    media_type = response.headers.get("content-type", "image/jpeg").split(";")[0]
+                    body = read_capped(
+                        response.iter_bytes(),
+                        response.headers.get("content-length"),
+                        max_bytes,
                     )
-                response.raise_for_status()
-                media_type = response.headers.get("content-type", "image/jpeg").split(";")[0]
-                return media_type, response.content
+                return media_type, body
+            except ResponseTooLargeError:
+                raise
             except (httpx.HTTPError, ConnectorHttpError) as exc:
                 last_error = exc
                 if not is_retryable(exc):

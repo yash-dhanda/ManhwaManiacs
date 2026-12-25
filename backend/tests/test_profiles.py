@@ -20,6 +20,8 @@ from core.errors import AppError
 from core.time_utils import utcnow
 from database.models import (
     AiFeedback,
+    DiscoverServed,
+    DiscoverSwipe,
     AiResultCache,
     CircleEvent,
     CircleLetter,
@@ -216,6 +218,8 @@ SEEDED_TABLES = frozenset(
         "listen_sessions",
         "ai_result_cache",
         "ai_feedback",
+        "discover_swipes",
+        "discover_served",
         "circle_events",
         "circle_hidden_series",
         "circle_reactions",
@@ -276,6 +280,10 @@ def _seed_one_row_everywhere(db, user_id: int, profile_id: int) -> None:
         AiFeedback(
             user_id=user_id, profile_id=profile_id, signal="not_interested", anilist_id=1
         ),
+        DiscoverSwipe(
+            user_id=user_id, profile_id=profile_id, anilist_id=1, action="not_interested"
+        ),
+        DiscoverServed(user_id=user_id, profile_id=profile_id, anilist_id=1),
         AiResultCache(
             key="k" * 64, kind="home_editorial", profile_id=profile_id, payload="{}",
             generated_at=utcnow(), expires_at=utcnow() + timedelta(days=1),

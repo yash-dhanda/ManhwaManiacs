@@ -24,12 +24,16 @@ class GlassInsets {
     return GlassInsets(top: top, bottom: bottom);
   }
 
-  /// The plateau of the top `GlassScrollEdge`: safe-top + 52 (+ 104 while a toast shows) on phones, safe-top + 60 on wider frames.
-  static double topPlateau({required GlassFrameKind frame, required double safeTop, required bool toast}) =>
-      frame == GlassFrameKind.phone ? safeTop + 52 + (toast ? 104 : 0) : safeTop + 60;
+  /// The hold of the top `GlassScrollEdge`: the status bar and the nav row's centre line, safe-top + 32 (the row is 44 tall at
+  /// safe-top + 8), safe-top + 40 on wider frames (the 48 px toolbar row at safe-top + 12). The 48 px fade that follows still carries
+  /// >= 0.55 where the glyphs end (11 px on), which keeps bar labels at >= 4.5:1 over white. A toast or capsule never lengthens it: each
+  /// is a glass surface with its own dim.
+  static double topPlateau({required GlassFrameKind frame, required double safeTop}) => frame == GlassFrameKind.phone ? safeTop + 32 : safeTop + 40;
 
-  static double bottomPlateau({required GlassFrameKind frame, required double safeBottom, required bool accessory}) =>
-      frame == GlassFrameKind.phone ? safeBottom + 85 + (accessory ? 56 : 0) : 24;
+  /// The hold of the bottom edge: the home indicator and the dock's glyph row up to its upper third, safe-bottom + 64 (the dock is 64
+  /// tall at safe-bottom + 21; its glyphs end 9 px past the hold, still >= 0.55). Wider frames carry no dock, only a 16 px hold
+  /// under the floating accessory. The accessory never lengthens it.
+  static double bottomPlateau({required GlassFrameKind frame, required double safeBottom}) => frame == GlassFrameKind.phone ? safeBottom + 64 : 16;
 
   static GlassInsets of(BuildContext context, {bool accessory = false}) => compute(
         frame: GlassFrame.of(context),

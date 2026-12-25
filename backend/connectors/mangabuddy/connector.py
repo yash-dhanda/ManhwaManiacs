@@ -26,6 +26,7 @@ the CDN answers 403 without one).
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import replace
 from typing import Any
 
@@ -60,6 +61,9 @@ from connectors.mangabuddy.mappers import (
 from connectors.models import BrowseMode, Chapter, Page, PaginatedSeriesList, Series
 
 logger = logging.getLogger(__name__)
+
+#: ``https://<shard>.cmzcdn<suffix>.<tld>/``: group 1 is the registrable domain.
+_CDN_FAMILY_RE = re.compile(r"https://(?:[a-z0-9-]+\.)?(cmzcdn[a-z0-9]{0,3}\.(?:org|site|com|net))/")
 
 BROWSER_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -102,6 +106,7 @@ class MangaBuddyConnector(SourceConnector):
     MATURE = False
 
     def __init__(self) -> None:
+        self._image_hosts = frozenset({"cmzcdn.org", "cmzcdna.site", "cmzcdnb.site", "comizy.io"})
         self._http = SyncConnectorHttpClient(
             API_BASE,
             user_agent=BROWSER_USER_AGENT,
@@ -139,16 +144,26 @@ class MangaBuddyConnector(SourceConnector):
 
     @property
     def allowed_image_hosts(self) -> frozenset[str]:
-        # Page images round-robin across x1..x10.cmzcdn.org; covers are served
-        # from rx.comizy.io. Allowlisting the registrable domains matches every
-        # rotating shard (the proxy does suffix matching) while keeping the
-        # SSRF allowlist to this site's own CDNs.
-        return frozenset({"cmzcdn.org", "comizy.io"})
+        # Covers are served from rx.comizy.io. Page images round-robin across
+        # shards of a CDN whose domain itself rotates: cmzcdn.org until late
+        # 2026, then cmzcdna.site and cmzcdnb.site, and every page answered 400
+        # until this list was edited. So a new member of that one family is
+        # learned from the site's own page list; any other host stays blocked.
+        return self._image_hosts
+
+    def _remember_image_hosts(self, pages: list[Page]) -> None:
+        """Allow the CDN domains this chapter names, if they are of the known family."""
+        found = {m.group(1) for p in pages if (m := _CDN_FAMILY_RE.match(p.remote_url or ""))}
+        if not found <= self._image_hosts:
+            self._image_hosts = self._image_hosts | found
 
     def image_fetch_headers(self) -> dict[str, str]:
         # cmzcdn.org enforces hotlink protection: verified from the VPS, the
         # same image URL answers 403 with no Referer and 200 with one.
         return {"Referer": f"{SITE_BASE}/", "User-Agent": BROWSER_USER_AGENT}
+
+    #: Ids advertised before the canonical popular/latest/new set. ``new`` is sent as the site's ``newest``.
+    LEGACY_SORT_ALIASES = {"newest": "new"}
 
     def list_browse_modes(self) -> list[BrowseMode]:
         return list_browse_modes()
@@ -361,6 +376,7 @@ class MangaBuddyConnector(SourceConnector):
 
         pages = parse_chapter_pages(payload, chapter_key)
         if pages:
+            self._remember_image_hosts(pages)
             self._page_cache.set(chapter_key, pages)
             self._remember_page_count(chapter_key, len(pages))
         self._log_request("pages", path, status="ok", detail=f"count={len(pages)}")

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:manhwamaniacs/core/error/error_log.dart';
+import 'package:manhwamaniacs/core/error/self_healing_error.dart';
 import 'package:manhwamaniacs/core/logging/app_logger.dart';
 import 'package:manhwamaniacs/features/auth/providers/offline_edition_controller.dart';
 import 'package:manhwamaniacs/skins/contract.g.dart';
@@ -16,7 +18,7 @@ import 'package:manhwamaniacs/skins/glass/orientation.dart';
 import 'package:manhwamaniacs/skins/glass/prefs.dart';
 import 'package:manhwamaniacs/skins/glass/primitives/recede.dart';
 import 'package:manhwamaniacs/skins/glass/router.dart';
-import 'package:manhwamaniacs/skins/glass/screens/system/route_error.dart';
+import 'package:manhwamaniacs/skins/glass/screens/system/broken_part.dart';
 import 'package:manhwamaniacs/skins/glass/shell/focus_policy.dart';
 import 'package:manhwamaniacs/skins/glass/shell/global_keys.dart';
 import 'package:manhwamaniacs/skins/glass/shell/handoff_layer.dart';
@@ -97,7 +99,8 @@ class GlassSkin implements Skin {
 /// motion-timings overlay above everything.
 Widget _glassErrorWidget(FlutterErrorDetails d) {
   appLogger.e('A widget failed to build', d.exception, d.stack);
-  return GlassRouteError(error: d.exception);
+  appErrorLog.record(d.library ?? 'flutter', d.exception, d.stack);
+  return SelfHealingError(builder: (_, retry) => GlassBrokenPart(error: d.exception, onRetry: retry));
 }
 
 class GlassRoot extends ConsumerStatefulWidget {
@@ -132,7 +135,7 @@ class _GlassRootState extends ConsumerState<GlassRoot> {
   @override
   void initState() {
     super.initState();
-    // A widget that fails to build shows "Something broke" (glass 8.28), not Flutter's grey box. Counted: a restart builds the new root first.
+    // A widget that keeps failing to build shows a retry in its own slot, or "Something broke" (glass 8.28) when it was the page. Counted: a restart builds the new root first.
     if (kReleaseMode && _roots++ == 0) {
       _flutterErrorBuilder = ErrorWidget.builder;
       ErrorWidget.builder = _glassErrorWidget;

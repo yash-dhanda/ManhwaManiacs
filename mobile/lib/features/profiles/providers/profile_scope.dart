@@ -6,6 +6,7 @@ import 'package:manhwamaniacs/features/circle/providers/circle_providers.dart';
 import 'package:manhwamaniacs/features/collections/providers/collection_detail_provider.dart';
 import 'package:manhwamaniacs/features/collections/providers/collections_provider.dart';
 import 'package:manhwamaniacs/features/collections/providers/shared_collections_provider.dart';
+import 'package:manhwamaniacs/features/discover_for_me/providers/swipe_outbox.dart';
 import 'package:manhwamaniacs/features/library/providers/bookmarks_provider.dart';
 import 'package:manhwamaniacs/features/library/providers/daily_goal_provider.dart';
 import 'package:manhwamaniacs/features/library/providers/dashboard_providers.dart';
@@ -69,6 +70,10 @@ final List<void Function(Ref ref)> profileScopedInvalidators = [
   // The onboarding catalog and its similar-seed answers (per profile and gate).
   (ref) => ref.invalidate(onboardingCatalogProvider),
   (ref) => ref.invalidate(similarSeedsProvider),
+  // Discover for me's unsent swipes: a request carries whichever profile is active when it goes, so
+  // a swipe still waiting after a switch would land on the wrong reader. (The deck and the
+  // interview are autoDispose and leave with their screen.)
+  (ref) => ref.invalidate(swipeOutboxProvider),
   // Bookmarks.
   (ref) => ref.invalidate(bookmarksProvider),
   // Per-series detail (progress/bookmark state, and the `is_followed` /

@@ -20,6 +20,7 @@ import 'package:manhwamaniacs/features/novels/services/narration_player.dart';
 import 'package:manhwamaniacs/features/novels/utils/listen_sessions.dart';
 import 'package:manhwamaniacs/features/novels/utils/shake_detector.dart';
 import 'package:manhwamaniacs/features/novels/utils/sleep_timer.dart';
+import 'package:manhwamaniacs/features/reader/providers/private_reading_provider.dart';
 import 'package:manhwamaniacs/shared/providers/core_providers.dart';
 import 'package:manhwamaniacs/skins/skin.dart' show SkinId;
 import 'package:manhwamaniacs/skins/skin_audio.dart';
@@ -170,6 +171,7 @@ class NarrationController extends Notifier<NarrationState> with WidgetsBindingOb
   final List<StreamSubscription<Object?>> _subs = [];
   NarrationAudioHandler? _handler;
   late final ListenSessionTracker _sessions;
+  bool _private = false;
   late final SleepTimer _sleep;
   late final ShakeDetector _shake;
   late final bool _glass;
@@ -216,10 +218,20 @@ class NarrationController extends Notifier<NarrationState> with WidgetsBindingOb
       _handler = null;
     }
     _sessions = ListenSessionTracker(
-      onClosed: (s) => unawaited(ref.read(listenSessionOutboxControllerProvider).save(s)),
+      onClosed: (s) {
+        if (!_private) unawaited(ref.read(listenSessionOutboxControllerProvider).save(s));
+      },
       now: ref.read(narrationClockProvider),
       timer: ref.read(narrationTimerProvider),
     );
+    _private = ref.read(privateReadingProvider);
+    ref.listen(privateReadingProvider, (_, on) {
+      // Each side of the switch is its own session: minutes before it still count, private ones never do.
+      _sessions.close();
+      _private = on;
+      final t = state.target;
+      if (t != null && state.isPlaying) _sessions.play(t.key, voice: _currentVoice());
+    });
     _sleep = SleepTimer(
       setVolume: (v) => unawaited(_player?.setVolume(v)),
       pause: () async => pause(),
@@ -293,6 +305,11 @@ class NarrationController extends Notifier<NarrationState> with WidgetsBindingOb
   }
 
   // ── Loading ───────────────────────────────────────────────────────────────
+
+  /// Changes whenever a chapter session starts or narration stops. A caller that builds a target
+  /// across awaits captures it first and skips [start] when it moved, so a Stop, a sign-out or a
+  /// newer start that happened meanwhile is not undone.
+  int get generation => _loadToken;
 
   /// Read [target] aloud from [startMs], replacing whatever was playing.
   Future<void> start(NarrationTarget target, {int startMs = 0, bool play = true}) async {
@@ -372,7 +389,14 @@ class NarrationController extends Notifier<NarrationState> with WidgetsBindingOb
     _subs
       ..add(player.positionStream.listen(_onPosition))
       ..add(player.bufferedStream.listen((d) => buffered.value = d.inMilliseconds))
-      ..add(player.stateStream.listen(_onPlayerState));
+      ..add(player.stateStream.listen(_onPlayerState))
+      ..add(player.errors.listen((e) {
+        // The player keeps reporting playing and buffering after an error, so nothing else would end the session.
+        appLogger.w('Narration playback failed', e);
+        if (token != _loadToken) return;
+        _sessions.pause();
+        _fail(token, "Audio couldn't be loaded.");
+      },),);
     state = state.copyWith(status: NarrationStatus.paused, clearFailure: true);
     _publish();
     if (_playWhenReady) await play();
@@ -439,6 +463,9 @@ class NarrationController extends Notifier<NarrationState> with WidgetsBindingOb
   void _onPlayerState(({bool playing, NarrationProcessing processing}) s) {
     final t = state.target;
     if (t == null) return;
+    // A player that failed can still report state (iOS settles to idle after an error). Only a new
+    // load leaves "failed": letting it through would swap the retry for a spinner or a dead Play.
+    if (state.status == NarrationStatus.failed) return;
     final NarrationStatus status;
     if (s.processing == NarrationProcessing.completed) {
       status = NarrationStatus.completed;

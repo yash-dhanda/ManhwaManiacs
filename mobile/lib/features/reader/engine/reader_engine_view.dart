@@ -8,6 +8,7 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:manhwamaniacs/core/logging/app_logger.dart';
 import 'package:manhwamaniacs/core/network/api_image.dart';
 import 'package:manhwamaniacs/core/platform/native_bridge.dart';
 import 'package:manhwamaniacs/core/platform/system_ui.dart';
@@ -20,6 +21,7 @@ import 'package:manhwamaniacs/features/reader/engine/engine_live.dart';
 import 'package:manhwamaniacs/features/reader/engine/lens_layout.dart';
 import 'package:manhwamaniacs/features/reader/engine/menu_open.dart';
 import 'package:manhwamaniacs/features/reader/engine/neighbour.dart';
+import 'package:manhwamaniacs/features/reader/engine/page_crop.dart';
 import 'package:manhwamaniacs/features/reader/engine/page_turn.dart';
 import 'package:manhwamaniacs/features/reader/engine/panel_boxes.dart';
 import 'package:manhwamaniacs/features/reader/engine/read_all_window.dart';
@@ -39,6 +41,7 @@ import 'package:manhwamaniacs/features/reader/models/bookmark.dart';
 import 'package:manhwamaniacs/features/reader/models/reader_chapter.dart';
 import 'package:manhwamaniacs/features/reader/models/reader_feed.dart';
 import 'package:manhwamaniacs/features/reader/models/reader_page.dart';
+import 'package:manhwamaniacs/features/reader/providers/private_reading_provider.dart';
 import 'package:manhwamaniacs/features/reader/providers/reader_filter_provider.dart';
 import 'package:manhwamaniacs/features/reader/providers/reader_profile_settings.dart';
 import 'package:manhwamaniacs/features/reader/providers/reader_signals_provider.dart';
@@ -355,6 +358,7 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
   var _staleAnchorReported = false;
   var _autoNextTriggered = false;
   var _wakelockEnabled = false;
+  Future<void>? _wakelockEnabling;
   var _lockInitialized = false;
   var _prefetchedThrough = 0;
   var _volumeKeyNavEnabled = false;
@@ -400,6 +404,17 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
   int _consecutiveCenterTaps = 0;
   DateTime _lastCenterTapTime = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime _lastTapTime = DateTime.fromMillisecondsSinceEpoch(0);
+
+  // Page borders (options.cropBorders). Pages are named by chapter id and page number, which survive a
+  // feed that shifts and a chapter that turns from online to saved.
+  final Map<(String, int), Rect> _crops = {};
+  final Map<(String, int), Rect> _stagedCrops = {};
+  final Set<(String, int)> _askedCrops = {};
+
+  /// Pages on screen when the switch was turned on: they stay visible until their cut lands.
+  final Set<(String, int)> _shownWhole = {};
+  final Map<String, ({ChapterSideCrop cut, Set<int> waiting})> _chapterCrops = {};
+  final Set<Timer> _cropTimers = {};
 
   double? _containerWidth;
   double? _containerHeight;
@@ -478,9 +493,11 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
     }
     widget.controller.sampler.coverPalette = widget.coverPalette;
     if (!identical(oldWidget.feed, widget.feed)) {
+      _dropStaleNeighbours(oldWidget.feed);
       _reconcileFeed(oldWidget.feed, widget.feed);
       _afterNeighbourSwap(oldWidget.feed);
     }
+    if (oldWidget.options.cropBorders != widget.options.cropBorders) _switchCrop();
     _publish();
   }
 
@@ -522,6 +539,17 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
     // is a jump nobody corrects.
     final old = _cachedMetrics ?? _metricsForFeed(before);
     _cachedMetrics = null;
+    if (_askedCrops.isNotEmpty) {
+      // A chapter that came back with another page count: its page numbers name other pictures now.
+      for (final was in before.chapters) {
+        if (!after.chapters.any((c) => c.id == was.id && c.pages.length != was.pages.length)) continue;
+        _crops.removeWhere((key, _) => key.$1 == was.id);
+        _stagedCrops.removeWhere((key, _) => key.$1 == was.id);
+        _askedCrops.removeWhere((key) => key.$1 == was.id);
+        _shownWhole.removeWhere((key) => key.$1 == was.id);
+        _chapterCrops.remove(was.id);
+      }
+    }
 
     // Pinned on the chapter being read (or the nearest one that survived): a chapter re-resolved mid-window with another
     // page count splits the run, and pinning whichever piece came first re-estimated everything between it and the reader,
@@ -657,6 +685,9 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
     widget.controller.ambient.panels.removeListener(_publish);
     _velocityIdle?.cancel();
     _wheelReset?.cancel();
+    for (final t in _cropTimers) {
+      t.cancel();
+    }
     _lens.dispose();
     _stopAutoScroll();
     _flushProgress();
@@ -672,13 +703,8 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
     if (_scrollController.hasClients &&
         _prefs != null &&
         _position.chapterIndex == _anchorIndex) {
-      final relative =
-          _scrollController.offset - _anchorOrigin + readerListLeadingPadding;
-      writeReaderScrollPositionByKey(
-        _prefs!,
-        _scrollKey,
-        relative < 0 ? 0 : relative,
-      );
+      final relative = _storedOffset(_scrollController.offset);
+      _saveScroll(relative < 0 ? 0 : relative);
     }
     _scrollController.dispose();
     _pageExtents.removeListener(_handleExtentSubmission);
@@ -786,8 +812,16 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
     if (wakelock == null || !widget.options.legacyWakeAndLock) return;
 
     if (enabled && !_wakelockEnabled) {
-      await wakelock.enable();
+      // Recorded before the platform round trip: a reader closed during it must still know to release.
       _wakelockEnabled = true;
+      final enabling = _wakelockEnabling = wakelock.enable();
+      try {
+        await enabling;
+      } catch (error, stackTrace) {
+        // Called without an await from a post-frame callback: a throw would be an uncaught async error.
+        _wakelockEnabled = false;
+        appLogger.w('wakelock enable failed', error, stackTrace);
+      }
       return;
     }
 
@@ -841,8 +875,17 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
 
   Future<void> _releaseWakelock() async {
     if (!_wakelockEnabled) return;
-    await _wakelock?.disable();
     _wakelockEnabled = false;
+    // An enable still in flight lands first, so the disable is the last word and the screen can sleep again.
+    try {
+      await _wakelockEnabling;
+    } catch (_) {}
+    try {
+      await _wakelock?.disable();
+    } catch (error, stackTrace) {
+      // Unawaited in dispose: nothing is left to handle it, and the screen sleeps on its own at worst.
+      appLogger.w('wakelock disable failed', error, stackTrace);
+    }
   }
 
   void _syncRefreshRate(ReaderRefreshRate rate) {
@@ -886,6 +929,7 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
       zoom: ref.read(readerUiProvider).zoomLevel,
       leadingInsets: _seamInsetsFor(feed),
       maxWidth: _maxWidth,
+      shownWidth: _shownWidthOf(feed),
     );
   }
 
@@ -923,14 +967,23 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
       zoom: zoom,
       leadingInsets: _seamInsets,
       maxWidth: _maxWidth,
+      shownWidth: _shownWidthOf(widget.feed),
     );
+  }
+
+  void _saveScroll(double offset) {
+    if (ref.read(privateReadingProvider)) {
+      ref.read(privateReadingProvider.notifier).keepScroll(_scrollKey, offset);
+    } else {
+      unawaited(writeReaderScrollPositionByKey(_prefs!, _scrollKey, offset));
+    }
   }
 
   void _restoreInitialScroll() {
     if (_initialScrollApplied || !_scrollController.hasClients) return;
 
     final prefs = _resolvedPrefs();
-    final savedScroll = readReaderScrollPositionByKey(prefs, _scrollKey);
+    final savedScroll = ref.read(privateReadingProvider.notifier).scrollOf(_scrollKey) ?? readReaderScrollPositionByKey(prefs, _scrollKey);
     final feed = widget.feed;
     final targetFlat = feed.flatIndexOf(
           chapterId: _anchorChapterId,
@@ -1074,7 +1127,7 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
   /// every live list child *per page*, and pages decode in bursts.
   void _handleExtentSubmission() {
     if (!mounted || _extentCommitScheduled) return;
-    if (_pageExtents.pendingRatios.isEmpty) return;
+    if (_pageExtents.pendingRatios.isEmpty && _stagedCrops.isEmpty) return;
     _extentCommitScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) => _commitPageExtents());
     // addPostFrameCallback does not schedule a frame, so a size that lands
@@ -1092,34 +1145,10 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
   /// relative positions stay valid across the batch.
   void _commitPageExtents() {
     _extentCommitScheduled = false;
-    if (!mounted || _pageExtents.pendingRatios.isEmpty) return;
-
-    final pending = Map<int, double>.of(_pageExtents.pendingRatios);
-    final metrics = _metrics;
-    final hasClients = _scrollController.hasClients;
-    final scrollOffset = hasClients ? _scrollController.position.pixels : 0.0;
+    if (!mounted || (_pageExtents.pendingRatios.isEmpty && _stagedCrops.isEmpty)) return;
 
     var correction = 0.0;
-    if (hasClients) {
-      for (final index in pending.keys.toList()..sort()) {
-        correction += scrollCorrectionForExtentChange(
-          pageStart: metrics.offsetToPage(index + 1),
-          oldExtent: metrics.extentAt(index),
-          // Both sides have to span the same thing, and [pageStart] is the top
-          // of the page's seam divider — which [extentAt] includes and
-          // [extentForRatio] does not. Without the inset every seam page
-          // resolving above the viewport under-corrected by the divider's 96px.
-          newExtent: metrics.extentForRatio(pending[index]!) +
-              metrics.leadingInsetAt(index),
-          scrollOffset: scrollOffset,
-        );
-      }
-    }
-
-    setState(() {
-      _pageExtents.commitPending();
-      _cachedMetrics = null;
-    });
+    setState(() => correction = _foldExtents());
     _scrollController.applyExtentCorrection(correction);
 
     // Deferred: maxScrollExtent still describes the old geometry until the
@@ -1128,6 +1157,158 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _handleScroll();
     });
+  }
+
+  /// Folds the staged sizes and border cuts into the geometry; returns the scroll correction owed.
+  double _foldExtents() {
+    final pending = Map<int, double>.of(_pageExtents.pendingRatios);
+    final metrics = _metrics;
+    final hasClients = _scrollController.hasClients;
+    final scrollOffset = hasClients ? _scrollController.position.pixels : 0.0;
+
+    var correction = 0.0;
+    if (hasClients) {
+      final changed = {
+        ...pending.keys,
+        if (_stagedCrops.isNotEmpty)
+          for (var i = 0; i < widget.feed.length; i++)
+            if (_stagedCrops.containsKey(_cropKey(widget.feed, i))) i,
+      };
+      for (final index in changed.toList()..sort()) {
+        final ratio = pending[index] ?? _pageExtents.ratioAt(index);
+        final crop = _stagedCrops.isEmpty ? null : _stagedCrops[_cropKey(widget.feed, index)];
+        correction += scrollCorrectionForExtentChange(
+          pageStart: metrics.offsetToPage(index + 1),
+          oldExtent: metrics.extentAt(index),
+          // Both sides have to span the same thing, and [pageStart] is the top
+          // of the page's seam divider — which [extentAt] includes and
+          // [extentForRatio] does not. Without the inset every seam page
+          // resolving above the viewport under-corrected by the divider's 96px.
+          newExtent: metrics.extentForRatio(ratio * (crop ?? _cropAt(widget.feed, index)).width) +
+              metrics.leadingInsetAt(index),
+          scrollOffset: scrollOffset,
+        );
+      }
+    }
+
+    _pageExtents.commitPending();
+    _crops.addAll(_stagedCrops);
+    _stagedCrops.clear();
+    _cachedMetrics = null;
+    return correction;
+  }
+
+  // ── Page borders ──────────────────────────────────────────────────────────
+
+  static (String, int) _cropKey(ReaderFeed feed, int index) => (feed.chapterAt(index).id, feed.pageWithinChapterAt(index));
+
+  /// Only a strip fitted to the width has side borders to give up.
+  bool get _cropFits => _defaults.direction.isVertical && _defaults.fitMode == ReaderFitMode.width;
+  bool get _cropOn => widget.options.cropBorders && _cropFits;
+
+  Rect _cropAt(ReaderFeed feed, int index) => _crops.isEmpty || !_cropFits ? kFullPage : _crops[_cropKey(feed, index)] ?? kFullPage;
+
+  double Function(int)? _shownWidthOf(ReaderFeed feed) => _crops.isEmpty ? null : (i) => _cropAt(feed, i).width;
+
+  /// Looks for the borders of page [index], drawn with [shown], unless that was already asked.
+  void _wantCrop(int index, ImageProvider shown) {
+    final key = _cropKey(widget.feed, index);
+    if (_crops.containsKey(key) || !_askedCrops.add(key)) return;
+    final chapter = widget.feed.chapterAt(index);
+    unawaited(pageBorderScans.scan(pageCropKey(widget.feed.pages[index]), shown).then((borders) {
+      if (!mounted || !_askedCrops.contains(key)) return;
+      if (borders == null) {
+        _stagedCrops[key] = kFullPage;
+        _handleExtentSubmission();
+        return;
+      }
+      final known = _chapterCrops.putIfAbsent(chapter.id, () {
+        final cut = ChapterSideCrop();
+        // Pages scanned in an earlier visit count too, so the whole chapter agrees sooner.
+        for (var i = 0; i < chapter.pages.length; i++) {
+          final b = pageBorderScans[pageCropKey(chapter.pages[i])];
+          if (b != null) cut.learn(i + 1, b);
+        }
+        return (cut: cut, waiting: <int>{});
+      });
+      known.cut.learn(key.$2, borders);
+      known.waiting.add(key.$2);
+      _releaseCrops(chapter);
+    }),);
+  }
+
+  void _releaseCrops(ReaderChapter chapter) {
+    final known = _chapterCrops[chapter.id];
+    if (known == null) return;
+    if (!known.cut.readyFor(chapter.pages.length)) {
+      if (known.waiting.length > 1) return;
+      late final Timer timer;
+      timer = Timer(const Duration(milliseconds: 600), () {
+        _cropTimers.remove(timer);
+        known.cut.settled = true;
+        _releaseCrops(chapter);
+      });
+      _cropTimers.add(timer);
+      return;
+    }
+    for (final page in known.waiting) {
+      _stagedCrops[(chapter.id, page)] = known.cut.rect;
+    }
+    known.waiting.clear();
+    _handleExtentSubmission();
+  }
+
+  Widget _cropped(int index, Widget page) => _cropOn ? PageCropBox(crop: _cropAt(widget.feed, index), child: page) : page;
+
+  /// The switch was used while reading: the reader stays on the same spot of the same page.
+  void _switchCrop() {
+    for (final t in _cropTimers) {
+      t.cancel();
+    }
+    _cropTimers.clear();
+    _askedCrops.clear();
+    _chapterCrops.clear();
+    _stagedCrops.clear();
+    _shownWhole.clear();
+    if (widget.options.cropBorders) {
+      if (!_scrollController.hasClients || widget.feed.isEmpty) return;
+      final m = _metrics;
+      final top = _scrollController.offset;
+      for (var i = 0; i < m.pageCount; i++) {
+        final start = m.offsetToPage(i + 1);
+        if (start < top + _scrollController.position.viewportDimension && start + m.extentAt(i) > top) {
+          _shownWhole.add(_cropKey(widget.feed, i));
+        }
+      }
+      return;
+    }
+    for (final key in _crops.keys) {
+      _stagedCrops[key] = kFullPage;
+    }
+    final correction = _foldExtents();
+    _crops.clear();
+    _cachedMetrics = null;
+    _scrollController.applyExtentCorrection(correction);
+  }
+
+  /// [scrollTop] from the top of the opening chapter, as if nothing was cut: the saved place means
+  /// the same with the switch on or off.
+  double _storedOffset(double scrollTop) {
+    if (_crops.isEmpty) return scrollTop - _anchorOrigin + readerListLeadingPadding;
+    final m = _metrics;
+    final whole = ReaderPageMetrics(
+      ratios: _pageExtents.layoutRatios,
+      direction: m.direction,
+      fitMode: m.fitMode,
+      viewportWidth: m.viewportWidth,
+      viewportHeight: m.viewportHeight,
+      zoom: m.zoom,
+      leadingInsets: m.leadingInsets,
+      maxWidth: m.maxWidth,
+    );
+    return offsetForAnchor(whole, anchorAtOffset(m, scrollTop)) -
+        whole.offsetToPage(widget.feed.startOfChapter(_anchorIndex) + 1) +
+        readerListLeadingPadding;
   }
 
   void _handleScroll() {
@@ -1380,6 +1561,7 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
       );
       // Fire and forget; swallow errors so a bad page never crashes reading.
       precacheImage(provider, context, onError: (_, __) {});
+      if (_cropOn) _wantCrop(i, provider);
       reached = i + 1;
     }
     _prefetchedThrough = reached;
@@ -1396,16 +1578,11 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
     // reading progress is the resume point and an offset measured across a
     // seam would mean nothing on a feed rebuilt from one chapter.
     if (position.chapterIndex != _anchorIndex) return;
-    final relative = scrollTop - _anchorOrigin + readerListLeadingPadding;
+    final relative = _storedOffset(scrollTop);
     _scrollSaveTimer?.cancel();
     _scrollSaveTimer = Timer(const Duration(milliseconds: _scrollSaveMs), () {
-      final prefs = _prefs;
-      if (prefs == null) return;
-      writeReaderScrollPositionByKey(
-        prefs,
-        _scrollKey,
-        relative < 0 ? 0 : relative,
-      );
+      if (_prefs == null) return;
+      _saveScroll(relative < 0 ? 0 : relative);
     });
   }
 
@@ -1654,16 +1831,35 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
     });
   }
 
+  /// Bumped whenever the armed neighbours are thrown away, so a load still in flight cannot put its chapter back.
+  int _armEpoch = 0;
+
+  /// A neighbour is the chapter beside the feed's edge when it was armed. Reaching another chapter without the pull
+  /// (the chrome's Next, the chapter list, a key) leaves the old one cached, and the next pull would replace the route
+  /// with the chapter already open. A pending commit is the pull itself landing: [commitNeighbour] already cleared the
+  /// cache and [_afterNeighbourSwap] needs its pending state untouched.
+  void _dropStaleNeighbours(ReaderFeed before) {
+    if (_pendingChapterId != null) return;
+    if (before.chapters.firstOrNull?.id == widget.feed.chapters.firstOrNull?.id &&
+        before.chapters.lastOrNull?.id == widget.feed.chapters.lastOrNull?.id) {
+      return;
+    }
+    _armEpoch++;
+    _armed.clear();
+    _armedChapter.clear();
+  }
+
   @override
   Future<NeighbourInfo> armNeighbour(NeighbourDirection direction) => _armed[direction] ??= _loadNeighbour(direction);
 
   Future<NeighbourInfo> _loadNeighbour(NeighbourDirection direction) async {
+    final epoch = _armEpoch;
     try {
       final load = widget.loadNeighbour;
       if (load == null) throw StateError('no loadNeighbour');
       final ch = await load(direction);
       if (ch == null || ch.pages.isEmpty) throw StateError('no ${direction.name} chapter');
-      _armedChapter[direction] = ch;
+      if (epoch == _armEpoch) _armedChapter[direction] = ch;
       final first = ch.pages.first;
       if (mounted) {
         // The first three pages: the card waits on the first; the next two warm behind it.
@@ -1681,7 +1877,7 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
         minutes: neighbourMinutes(ch.pages.length),
       );
     } catch (_) {
-      unawaited(_armed.remove(direction));
+      if (epoch == _armEpoch) unawaited(_armed.remove(direction));
       rethrow;
     }
   }
@@ -1807,11 +2003,13 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
                 for (final c in copies)
                   Positioned.fromRect(
                     rect: c.rect,
-                    child: ReaderPageImage(
+                    child: _cropped(
+                      first + c.index,
+                      ReaderPageImage(
                       imageUrl: feed.pages[first + c.index].imageUrl,
                       localFile: feed.pages[first + c.index].localFile,
                       alt: '',
-                      aspectRatio: m.ratioAt(first + c.index),
+                      aspectRatio: m.ratioAt(first + c.index) / _cropAt(feed, first + c.index).width,
                       fitMode: defaults.fitMode,
                       backgroundColor: Colors.transparent,
                       brokenBuilder: widget.slots.brokenPage,
@@ -1819,7 +2017,7 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
                       layoutAxis: defaults.direction.scrollAxis,
                       viewportWidth: _columnWidth(media.width),
                       viewportHeight: media.height,
-                    ),
+                    ),),
                   ),
               ],),
             ),
@@ -2475,7 +2673,8 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
     final height = m.extentForRatio(m.ratioAt(flat));
     final width = m.contentWidth;
     final left = ((_containerWidth ?? width) - width) / 2;
-    return Offset(left + x * width, top + y * height);
+    final crop = _cropAt(widget.feed, flat);
+    return Offset(left + (x - crop.left) / crop.width * width, top + y * height);
   }
 
   ReadAllState? _readAllState() {
@@ -2681,12 +2880,19 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
     final options = widget.options;
     final heroTag = options.pageHeroTag?.call(chapter.id, pageNumber);
     final epoch = options.pageEpoch?.call(chapter.id, pageNumber) ?? 0;
+    var hold = false;
+    if (_cropOn && pageCropKey(page).isNotEmpty) {
+      final key = _cropKey(feed, index);
+      hold = !_crops.containsKey(key) && !_shownWhole.contains(key);
+      _wantCrop(index, ResizeImage.resizeIfNeeded(readerDecodeWidth(viewportWidth, _devicePixelRatio), null, _providerFor(page)));
+    }
     final pageImageCore = ReaderPageImage(
       key: epoch == 0 ? null : ValueKey('page-epoch-$epoch'),
       imageUrl: page.imageUrl,
       localFile: page.localFile,
       alt: '${chapter.title} page $pageNumber',
-      aspectRatio: metrics.ratioAt(index),
+      aspectRatio: metrics.ratioAt(index) / _cropAt(feed, index).width,
+      hold: hold,
       fitMode: fitMode,
       backgroundColor: backgroundColor,
       brokenBuilder: options.pageStateBuilder == null
@@ -2726,7 +2932,7 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
 
     final Widget pageImage = heroTag == null ? pageImageCore : Hero(tag: heroTag, child: pageImageCore);
     final overlay = options.pageOverlayBuilder;
-    final Widget shownImage = overlay == null
+    final Widget wholePage = overlay == null
         ? pageImage
         : Stack(
             children: [
@@ -2738,6 +2944,8 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
               ),
             ],
           );
+
+    final shownImage = _cropped(index, wholePage);
 
     // The list forces each item to the extent [metrics] reserved for it, so the
     // clip only ever matters in the single frame between a page decoding at a
@@ -3042,6 +3250,7 @@ class _ReaderEngineViewState extends ConsumerState<ReaderEngineView>
               _nextState(),
               _loadingPrevious,
               options.slotSignature,
+              options.cropBorders,
             ),
             builder: (context, index) => hasFooter && index == pageCount
                 ? _buildFooter(context)

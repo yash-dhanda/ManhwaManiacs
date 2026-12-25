@@ -218,8 +218,10 @@ class _MembersTable extends StatelessWidget {
           5,
           guard.canManage
               ? Wrap(spacing: 8, children: [
-                  GlassButton(label: a.isActive ? 'Deactivate' : 'Reactivate', onPressed: () => onActive(a, !a.isActive)),
-                  GlassButton(label: 'Delete', onPressed: () => onDelete(a)),
+                  // Plain and small: one glass layer per button made a table of members blow the layer budget (two per row); a
+                  // confirmation follows both, so they need no weight of their own.
+                  GlassButton(label: a.isActive ? 'Deactivate' : 'Reactivate', variant: GlassButtonVariant.plain, size: GlassButtonSize.small, onPressed: () => onActive(a, !a.isActive)),
+                  GlassButton(label: 'Delete', variant: GlassButtonVariant.plain, size: GlassButtonSize.small, onPressed: () => onDelete(a)),
                 ],)
               : GlassText("You can't deactivate or delete your own account", role: gt.typeFootnote, color: gt.colorLabel2),
         ),

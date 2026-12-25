@@ -8,7 +8,13 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from core.rate_limit import limiter, sources_limit
+from core.rate_limit import (
+    images_limit,
+    limiter,
+    page_image_key,
+    page_image_limit,
+    sources_limit,
+)
 from database.session import get_db
 from connectors.registry import list_installed_connectors
 from services import cover_colour
@@ -246,6 +252,20 @@ def list_source_health(service: BrowseDep, response: Response) -> list[dict[str,
     return items
 
 
+# NOTE: a literal route, so it too MUST stay ahead of ``/{source_id}/...``.
+@router.get("/covers")
+@limiter.limit(sources_limit)
+def list_front_page_covers(
+    cache: CacheDep, request: Request, response: Response
+) -> dict[str, list[str]]:
+    """Cover paths of every visible source's first pages, ready to download.
+
+    The app saves these to the device so a source opens with its covers
+    already there. Reads cached listings only; nothing upstream is contacted.
+    """
+    return {"covers": cache.front_page_covers()}
+
+
 # NOTE: like ``/search`` above, both literal ``/pins`` routes MUST stay ahead of
 # the ``/{source_id}/...`` routes or FastAPI captures "pins" as a source id.
 @router.get("/pins")
@@ -407,7 +427,7 @@ def get_source_chapters(
 
 
 @router.get("/{source_id}/series/{series_id:path}/cover")
-@limiter.limit(sources_limit)
+@limiter.limit(images_limit)
 def get_source_series_cover(
     source_id: str,
     series_id: str,
@@ -524,7 +544,7 @@ def get_source_chapter_pages(
 
 
 @router.get("/{source_id}/pages/{page_id:path}/image")
-@limiter.limit(sources_limit)
+@limiter.limit(page_image_limit, key_func=page_image_key)
 def get_source_page_image(
     source_id: str,
     page_id: str,

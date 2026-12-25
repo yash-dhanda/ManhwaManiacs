@@ -311,7 +311,7 @@ class _CineButtonState extends State<CineButton> with SingleTickerProviderStateM
       transform: Matrix4.translationValues(0, pressed ? 1 : 0, 0),
       decoration: BoxDecoration(color: bg, border: border == null ? null : Border.all(color: border)),
       child: Center(
-        widthFactor: 1,
+        widthFactor: widget.fullWidth ? null : 1,
         heightFactor: 1,
         child: body,
       ),

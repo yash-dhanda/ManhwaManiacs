@@ -9,6 +9,7 @@ import 'package:manhwamaniacs/features/novels/providers/novels_gate_provider.dar
 import 'package:manhwamaniacs/features/settings/providers/server_capabilities_provider.dart';
 import 'package:manhwamaniacs/features/updates/providers/unread_count_provider.dart';
 import 'package:manhwamaniacs/shared/providers/repository_providers.dart';
+import 'package:manhwamaniacs/skins/discover_for_me_route.dart';
 import 'package:manhwamaniacs/skins/glass/prefs.dart';
 import 'package:manhwamaniacs/skins/glass/shell/accessory_controller.dart';
 import 'package:manhwamaniacs/skins/glass/shell/profile_menu.dart';
@@ -105,6 +106,7 @@ List<PaletteItem> paletteCommands(WidgetRef ref) {
     nav('stats', 'Stats', '/library/statistics'),
     nav('circle', 'Circle', '/circle'),
     nav('forYou', 'For you', '/library/recommendations'),
+    nav('discoverForMe', 'Discover for me', kDiscoverForMePath),
     if (caps.ocr && !novel) nav('dialogue', 'Dialogue search', '/ocr'),
     nav('profiles', 'Profiles', '/profiles/manage'),
     nav('settings', 'Settings', '/settings'),

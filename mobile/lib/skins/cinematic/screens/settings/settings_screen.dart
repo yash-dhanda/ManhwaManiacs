@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,12 +8,14 @@ import 'package:manhwamaniacs/features/auth/models/auth_state.dart';
 import 'package:manhwamaniacs/features/auth/providers/auth_controller.dart';
 import 'package:manhwamaniacs/features/content_mode/content_mode_controller.dart';
 import 'package:manhwamaniacs/features/downloads/providers/mature_gate_provider.dart';
+import 'package:manhwamaniacs/features/reading_widget/reading_widget.dart';
 import 'package:manhwamaniacs/features/settings/providers/server_capabilities_provider.dart';
 import 'package:manhwamaniacs/features/settings/utils/settings_search.dart';
 import 'package:manhwamaniacs/skins/cinematic/icons/icon_roles.g.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_masthead.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_pull_to_reprint.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_search_field.dart';
+import 'package:manhwamaniacs/skins/cinematic/primitives/layout/cine_grid.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/rows/cine_row.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/settings/pages/licenses_page.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/settings/section_pane.dart';
@@ -101,7 +104,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       clientDownloads: caps.clientDownloads,
       tablet: MediaQuery.sizeOf(context).shortestSide >= 600,
       android: Theme.of(context).platform == TargetPlatform.android,
+      ios: !kIsWeb && Theme.of(context).platform == TargetPlatform.iOS,
       mature: ref.watch(matureGateOpenProvider),
+      widget: ref.watch(readingWidgetAvailableProvider).valueOrNull ?? false,
     );
   }
 
@@ -145,7 +150,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final sections = visibleSettingsSections(env);
     final width = MediaQuery.sizeOf(context).width;
     final two = width >= 900;
-    final side = width >= 600 ? c.space8 : c.space4;
+    final side = CineGrid.of(context).left;
     final footer = Padding(
       padding: EdgeInsets.only(top: c.space6),
       child: CineRoleText(settingsFooter(), c.typeCaption, color: c.colorInk60),

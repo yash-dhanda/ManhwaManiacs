@@ -30,9 +30,15 @@ LISTING_CARD_V2_RE = re.compile(
 NEXT_PAGE_RE = re.compile(r"page-link['\"][^>]*>\s*Next", re.I)
 TITLE_H1_RE = re.compile(r'<h1[^>]*>([^<]+)', re.I)
 TITLE_TAG_RE = re.compile(r"<title>([^<]+?)\s*-\s*", re.I)
-PAGE_COUNT_RE = re.compile(r'id="load_pages"[^>]+value="(\d+)"', re.I)
-THUMB_PAGE_RE = re.compile(r'data-src="(https://[^"]+/(\d+)t\.jpg)"', re.I)
-READER_IMAGE_RE = re.compile(r'data-src="(https://[^"]+\.(?:webp|png|jpg|jpeg))"', re.I)
+# The second form of each is hentairox's December 2026 layout: the count as text,
+# images in a plain ``src``.
+PAGE_COUNT_RE = re.compile(
+    r'(?:id="load_pages"[^>]+value="|hr-gallery-pages">\s*)([\d,]+)', re.I
+)
+THUMB_PAGE_RE = re.compile(r'(?:data-)?src="(https://[^"]+/(\d+)t\.jpg)"', re.I)
+READER_IMAGE_RE = re.compile(
+    r'(?:data-src="|id="readerImg"\s+src=")(https://[^"]+\.(?:webp|png|jpg|jpeg))"', re.I
+)
 # Per-page "type,width,height" map the reader script ships on the gallery
 # page, e.g. ``g_th = $.parseJSON('{"1":"j,1151,900","2":"w,1280,1811"}')``.
 # Older galleries are all jpg and even new ones mix jpg into webp, so guessing
@@ -63,6 +69,8 @@ class HentaiFamilySite:
     # hentaifox ignores ``?page=N`` on the latest listing (every page is page 1);
     # its pager is ``/page/N/``.
     path_paging: bool = False
+    # Image domains besides ``image_host_suffix``.
+    extra_image_hosts: tuple[str, ...] = ()
 
 
 def _clean_text(value: str) -> str:
@@ -162,7 +170,7 @@ def _page_count(document: str) -> int:
     match = PAGE_COUNT_RE.search(document)
     if match:
         try:
-            return int(match.group(1))
+            return int(match.group(1).replace(",", ""))
         except ValueError:
             pass
     thumbs = THUMB_PAGE_RE.findall(document)

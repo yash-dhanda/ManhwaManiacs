@@ -19,6 +19,7 @@ import 'package:manhwamaniacs/features/library/providers/numbers_providers.dart'
 import 'package:manhwamaniacs/features/library/utils/numbers_rules.dart';
 import 'package:manhwamaniacs/features/novels/providers/narration_jobs_provider.dart';
 import 'package:manhwamaniacs/features/ocr/providers/ocr_providers.dart';
+import 'package:manhwamaniacs/features/reader/providers/private_reading_provider.dart';
 import 'package:manhwamaniacs/features/settings/models/app_version.dart';
 import 'package:manhwamaniacs/features/settings/providers/app_changelog_provider.dart';
 import 'package:manhwamaniacs/features/settings/providers/app_update_provider.dart';
@@ -29,8 +30,10 @@ import 'package:manhwamaniacs/features/updates/providers/unread_count_provider.d
 import 'package:manhwamaniacs/skins/cinematic/motion.dart';
 import 'package:manhwamaniacs/skins/cinematic/overlays/whats_new_sheet.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_badge.dart';
+import 'package:manhwamaniacs/skins/cinematic/primitives/cine_banner_strip.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_content_mode.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_masthead.dart';
+import 'package:manhwamaniacs/skins/cinematic/primitives/layout/cine_grid.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/streak_flame.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/index/index_row.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/index/index_section.dart';
@@ -110,6 +113,8 @@ class _IndexScreenState extends ConsumerState<IndexScreen> {
     final info = ref.watch(packageInfoProvider);
     final jobs = ref.watch(activeNarrationJobsProvider);
     final ocr = ref.watch(ocrFeatureVisibleProvider) && isOcrVisible(scope.mode, novelsEnabled: scope.novelsEnabled);
+    final private = ref.watch(privateReadingProvider);
+    void setPrivate(bool on) => unawaited(ref.read(privateReadingProvider.notifier).set(on));
     final year = annualDefaultYear(DateTime.now(), ref.watch(annualIndexProvider).valueOrNull);
     var n = 0;
     Widget row(String label, {String? value, bool loading = false, VoidCallback? onTap, Widget? leading}) =>
@@ -157,6 +162,7 @@ class _IndexScreenState extends ConsumerState<IndexScreen> {
           onTap: go(Routes.collections()),
         ),
         row('History', onTap: go(Routes.history())),
+        row('Private reading', value: private ? 'ON' : 'OFF', onTap: () => setPrivate(!private)),
         row(
           'Bookmarks',
           value: bookmarks.hasError ? null : (bookmarks.hasValue ? '${bookmarks.value!.bookmarks.length}' : null),
@@ -214,7 +220,7 @@ class _IndexScreenState extends ConsumerState<IndexScreen> {
       body: Builder(
         builder: (context) {
           final wide = MediaQuery.sizeOf(context).width;
-          final side = wide >= 600 ? c.space8 : c.space4;
+          final side = CineGrid.of(context).left;
           final two = wide >= 900;
           return SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(side, CineScaffoldScope.topExtentOf(context) + c.space6, side, c.space12),
@@ -232,6 +238,15 @@ class _IndexScreenState extends ConsumerState<IndexScreen> {
                 const IndexProfileBlock(),
                 SizedBox(height: c.space4),
                 const Align(alignment: Alignment.centerLeft, child: CineContentModeToggle()),
+                if (private)
+                  Padding(
+                    padding: EdgeInsets.only(top: c.space4),
+                    child: CineBannerStrip(
+                      kicker: 'PRIVATE READING',
+                      line: 'Nothing you read is saved.',
+                      actions: [CineBannerAction('Turn off', () => setPrivate(false))],
+                    ),
+                  ),
                 if (hasUpdate)
                   Padding(
                     padding: EdgeInsets.only(top: c.space4),

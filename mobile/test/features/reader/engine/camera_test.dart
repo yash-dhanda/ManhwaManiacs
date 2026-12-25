@@ -18,6 +18,28 @@ void main() {
     expect(c.dy, closeTo(422, 1e-6));
   });
 
+  test('with borders cut the rest fills the viewport and page fractions still map', () {
+    final cam = ReaderCamera()
+      ..viewport = const Size(400, 800)
+      ..pageAspect = (_) => 0.5;
+    addTearDown(cam.dispose);
+    expect(cam.pageRectPx(1), const Rect.fromLTWH(0, 0, 400, 800));
+    cam.pageCrop = (_) => const Rect.fromLTRB(0.1, 0.1, 0.9, 0.9);
+    expect(cam.pageToViewport(1, 0.1, 0.1).dx, closeTo(0, 1e-9));
+    expect(cam.pageToViewport(1, 0.9, 0.9).dy, closeTo(800, 1e-9));
+    final (_, at) = cam.viewportToPage(const Offset(200, 400));
+    expect(at.dx, closeTo(0.5, 1e-9));
+    // A panel is fitted exactly as before: the same drawing at the same size on screen.
+    const panel = CameraTarget(1, Rect.fromLTRB(0.2, 0.2, 0.7, 0.4));
+    final cut = cam.poseFor(panel);
+    final cutRect = cam.pageRectPx(1);
+    cam.pageCrop = (_) => const Rect.fromLTRB(0, 0, 1, 1);
+    final whole = cam.poseFor(panel);
+    final wholeRect = cam.pageRectPx(1);
+    expect(cut.dx + cut.scale * (cutRect.left + 0.2 * cutRect.width), closeTo(whole.dx + whole.scale * (wholeRect.left + 0.2 * wholeRect.width), 1e-6));
+    expect(cut.scale * cutRect.width, closeTo(whole.scale * wholeRect.width, 1e-6));
+  });
+
   test('tallPanelSteps walks 75 % of the viewport per step', () {
     final steps = tallPanelSteps(const Rect.fromLTWH(0, 0, 390, 2000), vp);
     expect(steps.first.top, 0);

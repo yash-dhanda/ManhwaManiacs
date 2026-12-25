@@ -16,6 +16,7 @@ import 'package:manhwamaniacs/features/reader/engine/reader_ambient.dart';
 import 'package:manhwamaniacs/features/reader/engine/reader_engine.dart';
 import 'package:manhwamaniacs/features/reader/engine/words.dart';
 import 'package:manhwamaniacs/features/reader/models/reader_chapter.dart';
+import 'package:manhwamaniacs/features/reader/providers/private_reading_provider.dart';
 import 'package:manhwamaniacs/features/reader/repositories/reader_repository.dart' show ReaderAnalysisReports, ReaderRepository;
 import 'package:manhwamaniacs/shared/providers/core_providers.dart';
 import 'package:manhwamaniacs/shared/providers/repository_providers.dart';
@@ -37,6 +38,7 @@ class CineAmbientBridge {
   ReaderRepository? _repo;
   NetworkConnectivity? _net;
   DownloadsStore? _store;
+  PrivateReading? _private;
   String? _ocrFor;
   List<ReaderChapter> _chapters = const [];
 
@@ -64,6 +66,7 @@ class CineAmbientBridge {
     _repo = ref.read(readerRepositoryProvider);
     _net = ref.read(networkConnectivityProvider);
     _store = ref.read(downloadsStoreProvider);
+    _private = ref.read(privateReadingProvider.notifier);
     final cine = context.cine;
     engine.ambient
       ..resolver = _resolve
@@ -159,7 +162,7 @@ class CineAmbientBridge {
   Future<void> flush(String chapterId) async {
     if (chapterId.isEmpty) return;
     final report = engine.ambient.takeReport(chapterId);
-    if (report.isEmpty) return;
+    if (report.isEmpty || (_private?.on ?? false)) return;
     final ch = _chapters.where((c) => c.id == chapterId).firstOrNull;
     final saved = ch != null && ch.pages.isNotEmpty && ch.pages.first.localFile != null;
     final id = (sourceId: sourceId, seriesKey: seriesKey, chapterKey: chapterId);

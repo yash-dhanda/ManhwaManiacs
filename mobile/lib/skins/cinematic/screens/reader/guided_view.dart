@@ -9,6 +9,7 @@ import 'package:manhwamaniacs/core/diagnostics/motion_recorder.dart';
 import 'package:manhwamaniacs/features/reader/engine/camera.dart';
 import 'package:manhwamaniacs/features/reader/engine/guided.dart';
 import 'package:manhwamaniacs/features/reader/engine/menu_open.dart';
+import 'package:manhwamaniacs/features/reader/engine/page_crop.dart';
 import 'package:manhwamaniacs/features/reader/engine/page_turn.dart';
 import 'package:manhwamaniacs/features/reader/engine/reader_ambient.dart';
 import 'package:manhwamaniacs/features/reader/engine/reader_chrome_idle.dart';
@@ -52,6 +53,7 @@ class CineGuidedView extends ConsumerStatefulWidget {
     this.onPreviousChapter,
     this.creditsBuilder,
     this.autoHideAfter = kReaderChromeIdle,
+    this.cropBorders = false,
   });
 
   final ReaderEngine engine;
@@ -67,6 +69,7 @@ class CineGuidedView extends ConsumerStatefulWidget {
   /// The credits page shown whole after the chapter's last panel.
   final WidgetBuilder? creditsBuilder;
   final Duration autoHideAfter;
+  final bool cropBorders;
 
   @override
   ConsumerState<CineGuidedView> createState() => _CineGuidedViewState();
@@ -108,6 +111,10 @@ class _CineGuidedViewState extends ConsumerState<CineGuidedView> with TickerProv
   int? _pendingSave;
   final Set<String> _completed = {};
   final Map<int, Size> _learned = {};
+  final Map<int, Rect> _crops = {};
+
+  /// The page on screen when the switch was turned on: visible until its cut lands.
+  int? _shownWhole;
   CameraPose _from = CameraPose.identity, _to = CameraPose.identity;
   Curve _curve = Curves.linear;
   ({double scale, Offset focal, CameraPose pose})? _pinch;
@@ -123,7 +130,8 @@ class _CineGuidedViewState extends ConsumerState<CineGuidedView> with TickerProv
     _engine.setGuidedActive(true);
     _cam
       ..active = true
-      ..pageAspect = _aspectOf;
+      ..pageAspect = _aspectOf
+      ..pageCrop = _cropOf;
     _anim.addListener(_onAnim);
     _engine.cameraCommand.addListener(_onCameraCommand);
     _engine.ambient.panels.addListener(_onPanels);
@@ -132,6 +140,20 @@ class _CineGuidedViewState extends ConsumerState<CineGuidedView> with TickerProv
       _enterPage(_page, last: false, cut: true);
       _publish();
       _scheduleHide();
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant CineGuidedView old) {
+    super.didUpdateWidget(old);
+    final sameChapter = old.chapter.id == _chapter.id;
+    if (old.cropBorders == widget.cropBorders && sameChapter) return;
+    _crops.clear();
+    _shownWhole = sameChapter ? _page : null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _wantCrop(_page);
+      _refreshStops(keepPose: false);
     });
   }
 
@@ -172,6 +194,26 @@ class _CineGuidedViewState extends ConsumerState<CineGuidedView> with TickerProv
     });
   }
 
+  Rect _cropOf(int page) => widget.cropBorders ? _crops[page] ?? kFullPage : kFullPage;
+
+  /// Finds the borders of [page] on the picture the stage draws; one scanned before is known at once.
+  void _wantCrop(int page) {
+    if (!widget.cropBorders || _crops.containsKey(page) || page > _pageCount) return;
+    final key = pageCropKey(_chapter.pages[page - 1]);
+    final known = pageBorderScans[key];
+    final shown = _engine.ambient.resolver?.call(_chapter.id, page);
+    if (known != null || shown == null || key.isEmpty) {
+      _crops[page] = known?.rect ?? kFullPage;
+      return;
+    }
+    final chapter = _chapter.id;
+    unawaited(pageBorderScans.scan(key, shown).then((b) {
+      if (!mounted || chapter != _chapter.id || !widget.cropBorders || _crops.containsKey(page)) return;
+      _crops[page] = b?.rect ?? kFullPage;
+      _refreshStops(keepPose: page != _page);
+    }),);
+  }
+
   PanelsState? get _panelsState => _engine.ambient.panelsOf(_page);
 
   /// The stops of the current page: one per panel, a tall panel walked in 75 % steps.
@@ -207,6 +249,8 @@ class _CineGuidedViewState extends ConsumerState<CineGuidedView> with TickerProv
     _page = page.clamp(1, math.max(1, _pageCount));
     _credits = false;
     _stopIx = 0;
+    if (_shownWhole != _page) _shownWhole = null;
+    _wantCrop(_page);
     _cam.showWholePage(_page);
     _engine.ambient
       ..pageCount = _pageCount
@@ -692,12 +736,17 @@ class _CineGuidedViewState extends ConsumerState<CineGuidedView> with TickerProv
               children: [
                 Positioned.fromRect(
                   rect: rect,
-                  child: _PageImage(
-                    key: ValueKey('guided-page-$_page'),
-                    chapter: _chapter,
-                    page: _page,
-                    provider: _engine.ambient.resolver?.call(_chapter.id, _page),
-                    onSize: (w, h) => _learn(_page, w, h),
+                  child: ClipRect(
+                    clipper: _CropClipper(_cropOf(_page)),
+                    clipBehavior: widget.cropBorders ? Clip.hardEdge : Clip.none,
+                    child: _PageImage(
+                      key: ValueKey('guided-page-$_page'),
+                      chapter: _chapter,
+                      page: _page,
+                      provider: _engine.ambient.resolver?.call(_chapter.id, _page),
+                      hold: widget.cropBorders && !_crops.containsKey(_page) && _shownWhole != _page,
+                      onSize: (w, h) => _learn(_page, w, h),
+                    ),
                   ),
                 ),
               ],
@@ -755,12 +804,26 @@ class _CineGuidedViewState extends ConsumerState<CineGuidedView> with TickerProv
   }
 }
 
+/// Clips a whole page to the part [crop] of it.
+class _CropClipper extends CustomClipper<Rect> {
+  const _CropClipper(this.crop);
+  final Rect crop;
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(crop.left * size.width, crop.top * size.height, crop.right * size.width, crop.bottom * size.height);
+  @override
+  bool shouldReclip(_CropClipper old) => old.crop != crop;
+}
+
 /// The page image, reporting its decoded size so the camera knows the page's shape.
 class _PageImage extends StatefulWidget {
-  const _PageImage({super.key, required this.chapter, required this.page, required this.onSize, this.provider});
+  const _PageImage({super.key, required this.chapter, required this.page, required this.onSize, this.provider, this.hold = false});
   final ReaderChapter chapter;
   final int page;
   final ImageProvider? provider;
+
+  /// Loaded but not shown yet: its borders are not known.
+  final bool hold;
   final void Function(int w, int h) onSize;
 
   @override
@@ -826,7 +889,7 @@ class _PageImageState extends State<_PageImage> {
   }
 
   @override
-  Widget build(BuildContext context) => _image != null
+  Widget build(BuildContext context) => _image != null && !widget.hold
       ? RawImage(image: _image, fit: BoxFit.fill)
       : _failed
           ? _failedView()

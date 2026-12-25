@@ -33,6 +33,7 @@ import 'package:manhwamaniacs/features/reader/engine/zoom_math.dart';
 import 'package:manhwamaniacs/features/reader/models/reader_chapter.dart';
 import 'package:manhwamaniacs/features/reader/models/reader_feed.dart' show kChapterSeamExtent;
 import 'package:manhwamaniacs/features/reader/models/reader_prefs.dart';
+import 'package:manhwamaniacs/features/reader/providers/private_reading_provider.dart';
 import 'package:manhwamaniacs/features/reader/providers/reader_prefs_provider.dart';
 import 'package:manhwamaniacs/features/reader/providers/reader_profile_settings.dart';
 import 'package:manhwamaniacs/features/reader/providers/reader_signals_provider.dart';
@@ -1064,6 +1065,7 @@ class _CineMangaReaderState extends ConsumerState<CineMangaReader> with WidgetsB
     final options = ReaderEngineOptions(
       ground: ground,
       gapPx: prefs.gap ? 8 : 0,
+      cropBorders: prefs.cropBorders,
       columnWidth: landscape ? size.width * 0.7 : (tablet ? (userStrip ?? 720).toDouble().clamp(480, 860) : null),
       sideMarginPct: tablet || landscape ? 0 : prefs.sideMarginPct,
       colourFilter: switch (prefs.colour) {
@@ -1113,6 +1115,7 @@ class _CineMangaReaderState extends ConsumerState<CineMangaReader> with WidgetsB
         engine: _engine,
         chapter: chapter,
         rtl: prefs.rtl,
+        cropBorders: prefs.cropBorders,
         ground: ground,
         chromeBuilder: chrome,
         initialPage: _carryPage ?? body.initialPage,
@@ -1365,11 +1368,18 @@ class _CineMangaReaderState extends ConsumerState<CineMangaReader> with WidgetsB
       nextLabel: chapterFolio(next?.number),
       loadingPrevious: false,
       retryIn: retryIn,
-      nextFailed: (ctx) => NextFailedNotice(
-        label: 'Chapter ${chapterNumberText(next?.number)}',
-        onRetry: () => unawaited(_body.onReachedFeedEnd?.call()),
-        onOpen: () {
-          if (next != null) _goToChapter(next.id);
+      nextFailed: (ctx) => Consumer(
+        builder: (context, ref, _) {
+          final lock = ref.watch(readerLockedForProvider(next?.id));
+          void retry() => unawaited((_body.onRetryFeedEnd ?? _body.onReachedFeedEnd)?.call());
+          void open() {
+            if (next != null) _goToChapter(next.id);
+          }
+
+          final label = 'Chapter ${chapterNumberText(next?.number)}';
+          return lock == null
+              ? NextFailedNotice(label: label, onRetry: retry, onOpen: open)
+              : NextLockedNotice(label: label, lockedUntil: lock.lockedUntil, message: lock.message, onRetry: retry, onOpen: open);
         },
       ),
       offlineEnd: (ctx) => OfflineEndNotice(onBackToDownloads: () => context.go(Routes.downloads())),
@@ -1534,6 +1544,7 @@ class _CineMangaReaderState extends ConsumerState<CineMangaReader> with WidgetsB
                       folio: s.readAll == null ? chapterFolio(chapter?.number) : '${chapterFolio(chapter?.number)} · ${s.readAll!.index} OF ${s.readAll!.total}',
                       loading: loadingChapter,
                       offlineEdition: offline,
+                      private: ref.watch(privateReadingProvider),
                       onBack: _leave,
                       onOpenSeries: _openSeries,
                       onOpenContents: _openContents,

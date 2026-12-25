@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:manhwamaniacs/skins/cinematic/focus_ring.dart';
 import 'package:manhwamaniacs/skins/cinematic/hit.dart';
@@ -68,7 +70,8 @@ class ReaderFolioBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.cine;
-    final bottom = MediaQuery.viewPaddingOf(context).bottom;
+    // Above the keyboard while the page field is open.
+    final bottom = math.max(MediaQuery.viewPaddingOf(context).bottom, MediaQuery.viewInsetsOf(context).bottom);
     final side = MediaQuery.viewPaddingOf(context);
     final gutter = MediaQuery.sizeOf(context).width >= 600 ? c.space8 : c.space4;
     final scale = MediaQuery.textScalerOf(context).scale(16) / 16;

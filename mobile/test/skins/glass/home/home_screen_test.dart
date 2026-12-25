@@ -182,6 +182,26 @@ void main() {
     expect(GlassHaptics.debugLog.map((e) => e.event), contains(HapticEvent.undo));
   });
 
+  homeTest('AI cards carry no italic blurb and no gray "Not on your sources" line: the reason is one short line, the rest is in the menu', (t) async {
+    await pumpHome(t, homeRepoOf('ready'));
+    final rail = find.byType(HomeAiRail).first;
+    await t.ensureVisible(rail);
+    await pumpFor(t, 500);
+    expect(find.descendant(of: rail, matching: find.text('Not on your sources')), findsNothing);
+    final cards = find.descendant(of: rail, matching: find.byType(AiPickCard));
+    expect(cards, findsWidgets);
+    final texts = t.widgetList<Text>(find.descendant(of: cards, matching: find.byType(Text)));
+    expect(texts, isNotEmpty);
+    for (final x in texts) {
+      expect(x.style?.fontStyle, isNot(FontStyle.italic), reason: '"${x.data}" is not italic');
+    }
+    // No card shows more than a title (two lines at most) and one reason line.
+    for (var i = 0; i < cards.evaluate().length; i++) {
+      final lines = find.descendant(of: cards.at(i), matching: find.byType(Text)).evaluate().length;
+      expect(lines, lessThanOrEqualTo(3), reason: 'title, then at most one reason line');
+    }
+  });
+
   // -- chrome -----------------------------------------------------------------------------------------------------------
 
   homeTest('the bell shows its count, links to Updates and swings when the count rises', (t) async {
@@ -389,16 +409,12 @@ void main() {
     await pumpFor(t, 600);
   });
 
-  homeTest('the accessory publishes Continue once the spotlight scrolls out and clears on return', (t) async {
+  homeTest('the accessory never publishes a Continue strip, scrolled or not', (t) async {
     final rig = await pumpHome(t, homeRepoOf('ready'));
     GlassAccessoryState acc() => rig.container.read(glassAccessoryProvider);
     expect(acc().continueItem, isNull);
     await t.fling(find.byType(Scrollable).first, const Offset(0, -900), 2500);
     await pumpFor(t, 1200);
-    expect(acc().continueItem, isNotNull);
-    expect(acc().continueItem!.title, startsWith('Continue '));
-    await t.fling(find.byType(Scrollable).first, const Offset(0, 1800), 4000);
-    await pumpFor(t, 1500);
     expect(acc().continueItem, isNull);
   });
 

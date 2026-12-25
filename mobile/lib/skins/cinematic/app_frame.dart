@@ -6,12 +6,16 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:just_audio/just_audio.dart' show PlayerException, PlayerInterruptedException;
 import 'package:manhwamaniacs/app/app_restart.dart';
 import 'package:manhwamaniacs/core/diagnostics/debug_overlays.dart';
 import 'package:manhwamaniacs/core/error/app_error.dart';
+import 'package:manhwamaniacs/core/error/error_log.dart';
 import 'package:manhwamaniacs/core/error/fatal_error.dart';
+import 'package:manhwamaniacs/core/error/self_healing_error.dart';
 import 'package:manhwamaniacs/core/logging/app_logger.dart';
 import 'package:manhwamaniacs/features/auth/models/auth_state.dart';
 import 'package:manhwamaniacs/features/auth/providers/auth_controller.dart';
@@ -40,6 +44,7 @@ import 'package:manhwamaniacs/skins/cinematic/system_bars.dart';
 import 'package:manhwamaniacs/skins/cinematic/tokens.g.dart';
 import 'package:manhwamaniacs/skins/cinematic/transitions.dart';
 import 'package:manhwamaniacs/skins/skins.dart';
+import 'package:sqflite/sqflite.dart' show DatabaseException;
 
 /// Tracks whether the Lightbox is the top route of the root navigator (installed on the router).
 class CineTopRouteObserver extends NavigatorObserver {
@@ -80,7 +85,40 @@ final CineTopRouteObserver cineTopRouteObserver = CineTopRouteObserver();
 bool _isBuildError(FlutterErrorDetails d) =>
     d.library == 'widgets library' && (d.context?.toDescription().startsWith('building') ?? false);
 
-bool _benign(Object e) => e is AppError || e is DioException || e is SocketException || e is TimeoutException;
+/// Routine I/O failures: the network, the disk, the database and the platform channels fail
+/// like this in normal use and say nothing about the screen. `package:http` is only a transitive
+/// dependency, so its `ClientException` is matched by name.
+bool _benign(Object e) =>
+    e is AppError ||
+    e is DioException ||
+    e is SocketException ||
+    e is TimeoutException ||
+    e is HttpException ||
+    e is TlsException ||
+    e is NetworkImageLoadException ||
+    e is PlatformException ||
+    e is MissingPluginException ||
+    e is FileSystemException ||
+    e is DatabaseException ||
+    e is PlayerException ||
+    e is PlayerInterruptedException ||
+    e.runtimeType.toString() == 'ClientException';
+
+/// The libraries that draw the screen. An error from anywhere else (a gesture callback, a late image,
+/// a plugin's own library name) came from a handler or a loader and left the screen intact.
+const _screenLibraries = {'widgets library', 'rendering library'};
+
+/// Whether a framework-reported error probably means the screen itself is broken: layout and paint
+/// failures, and non-build widgets-library errors. A `dispose` that throws leaves the tree fine.
+bool _breaksTheScreen(FlutterErrorDetails d) {
+  if (d.silent) return false;
+  if (_benign(d.exception)) return false;
+  final lib = d.library;
+  if (!_screenLibraries.contains(lib)) return false;
+  if (_isBuildError(d)) return false;
+  if (lib == 'widgets library' && (d.context?.toDescription().contains('finalizing the widget tree') ?? false)) return false;
+  return true;
+}
 
 /// The error hooks of the Cinematic root, reference counted: a restart builds the new frame before
 /// the old one is disposed, so a per-instance "previous handler" would restore the wrong one. The
@@ -91,6 +129,30 @@ abstract final class _ErrorHooks {
   static ErrorWidgetBuilder? _builder;
   static FlutterExceptionHandler? _onError;
   static ui.ErrorCallback? _onDispatcherError;
+  static Timer? _recovery;
+  static bool _retried = false;
+
+  /// A layout or paint failure is usually of one frame, so the app is laid out again first and the
+  /// notice only covers a screen that fails a second time.
+  static void _screenBroke(FlutterErrorDetails details) {
+    if (_retried) {
+      _recovery?.cancel();
+      _recovery = null;
+      _retried = false;
+      appFatalError.value = FatalErrorReport(details.exception, details.stack);
+      return;
+    }
+    // Still waiting to retry: the same failure, reported by its other widgets.
+    if (_recovery != null) return;
+    _recovery = Timer(const Duration(milliseconds: 300), () {
+      _retried = true;
+      relayoutApp();
+      _recovery = Timer(const Duration(seconds: 2), () {
+        _recovery = null;
+        _retried = false;
+      });
+    });
+  }
 
   static void install({required bool release}) {
     _release = release;
@@ -101,23 +163,26 @@ abstract final class _ErrorHooks {
     if (release) {
       ErrorWidget.builder = (details) {
         appLogger.e('A widget failed to build', details.exception, details.stack);
-        return const CineBrokenPart();
+        return SelfHealingError(builder: (_, __) => const CineBrokenPart());
       };
     }
     final prevError = _onError;
     FlutterError.onError = (details) {
       appLogger.e('Flutter error', details.exception, details.stack);
-      // A widget that fails to build is already replaced by `CineBrokenPart`; the notice is for
-      // everything else that escaped.
-      if (_release && !_benign(details.exception) && !_isBuildError(details)) {
-        appFatalError.value = FatalErrorReport(details.exception, details.stack);
-      }
+      // A widget that fails to build is already replaced in place; the notice is for layout and
+      // paint failures and the other widget-tree errors. Everything is kept in the error log on the
+      // Diagnostics screen.
+      appErrorLog.record(details.library ?? 'flutter', details.exception, details.stack);
+      if (_release && _breaksTheScreen(details)) _screenBroke(details);
       prevError?.call(details);
     };
     final prevDispatcher = _onDispatcherError;
     PlatformDispatcher.instance.onError = (error, stack) {
-      appLogger.e('Uncaught error', error, stack);
-      if (!_benign(error)) appFatalError.value = FatalErrorReport(error, stack);
+      appLogger.e('Uncaught error (${error.runtimeType})', error, stack);
+      // An uncaught async error (a stray future, a handler that threw) almost never leaves the page
+      // broken; a full-screen notice over a working screen only teaches "Try again". It is logged
+      // with its type and stack and kept in the error log.
+      appErrorLog.record('async', error, stack);
       return prevDispatcher?.call(error, stack) ?? true;
     };
   }
@@ -125,6 +190,9 @@ abstract final class _ErrorHooks {
   static void uninstall() {
     if (--_users > 0) return;
     _users = 0;
+    _recovery?.cancel();
+    _recovery = null;
+    _retried = false;
     ErrorWidget.builder = _builder ?? ErrorWidget.builder;
     FlutterError.onError = _onError;
     PlatformDispatcher.instance.onError = _onDispatcherError;
@@ -157,6 +225,9 @@ class _CineAppFrameState extends ConsumerState<CineAppFrame> {
   double _bannerHeight = 0;
   late final GoRouter _router = ref.read(skinRouterProvider);
 
+  /// The app's first build runs from a timer, outside any frame, so the phase alone does not show it.
+  bool _firstBuild = true;
+
   FocusNode? _lastFocus;
 
   /// Every keyboard focus change is cut into view below the running head (cinematic 14.4).
@@ -171,6 +242,7 @@ class _CineAppFrameState extends ConsumerState<CineAppFrame> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _firstBuild = false);
     FocusManager.instance.addListener(_onFocus);
     _router.routerDelegate.addListener(_routeChanged);
     applyCineRestingSystemUi();
@@ -184,7 +256,7 @@ class _CineAppFrameState extends ConsumerState<CineAppFrame> {
   /// The router notifies from inside a build (redirects settle there): rebuild after it.
   void _routeChanged() {
     if (!mounted) return;
-    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+    if (_firstBuild || SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) setState(() {});
       });

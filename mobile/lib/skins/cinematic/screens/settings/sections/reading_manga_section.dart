@@ -40,6 +40,8 @@ class ReadingMangaSection extends ConsumerWidget {
           (i) => n.put({'tapZone.$side': _tapValues[i]}),
         );
 
+    // The resets take a while and the page can be left meanwhile, which kills its `ref`.
+    final container = ProviderScope.containerOf(context, listen: false);
     Future<void> reset() async {
       final ok = await showCineConfirm(
         context,
@@ -53,8 +55,8 @@ class ReadingMangaSection extends ConsumerWidget {
       await devN.setLockControls(false);
       await devN.setVolumeKeyNavigation(false);
       await devN.setRefreshRate(ReaderRefreshRate.auto);
-      await ref.read(stripWidthProvider.notifier).set(680);
-      ref.read(cineToastsProvider.notifier).info('Reader settings reset.');
+      await container.read(stripWidthProvider.notifier).set(680);
+      container.read(cineToastsProvider.notifier).info('Reader settings reset.');
     }
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -70,6 +72,8 @@ class ReadingMangaSection extends ConsumerWidget {
       stepperRow('zoom', 'Zoom', d.zoom, (v) => n.setSeriesDefaults(d.copyWith(zoom: v)), min: 50, max: 300, step: 10, unit: '%'),
       quietAction('Reset zoom', d.zoom == 100 ? null : () => n.setSeriesDefaults(d.copyWith(zoom: 100))),
       const SettingsKicker('THE PAGE'),
+      switchRow('crop-borders', 'Crop page borders', r.cropBorders, (v) => n.put({'cropBorders': v}),
+          description: '$profile. Cuts plain white or black borders off pages.',),
       if (!tablet)
         segmentedRow('side-margin', 'Side margin', const ['0', '5', '10', '15', '20', '25'], [0, 5, 10, 15, 20, 25].indexOf(r.sideMargin),
             (i) => n.put({'sideMargin': i * 5}),

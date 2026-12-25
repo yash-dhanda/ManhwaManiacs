@@ -39,6 +39,7 @@ with a reason, the ones that cannot carry series-derived data at all.
 
 from __future__ import annotations
 
+import json
 from unittest.mock import patch
 
 import pytest
@@ -53,6 +54,7 @@ from database.models import (
     ChapterOcr,
     Collection,
     CollectionSeries,
+    SourceBrowseCache,
     SourcePin,
     SourceSeriesCache,
     UpdateNotification,
@@ -791,6 +793,7 @@ SOURCE_LISTINGS = [
     ("/sources", lambda c, h: c.get("/sources", headers=h)),
     ("/sources/health", lambda c, h: c.get("/sources/health", headers=h)),
     ("/sources/pins", lambda c, h: c.get("/sources/pins", headers=h)),
+    ("/sources/covers", lambda c, h: c.get("/sources/covers", headers=h)),
     ("/updates/sources", lambda c, h: c.get("/updates/sources", headers=h)),
 ]
 
@@ -813,6 +816,17 @@ def pinned_mature_source(db_session, household, mature_source):
                 sort_order=0,
             )
         )
+    # What /sources/covers reads: the source's cached first page.
+    cover = f"/sources/{MATURE_SRC}/series/s1/cover"
+    db_session.add(
+        SourceBrowseCache(
+            source_id=MATURE_SRC,
+            sort="",
+            genre="",
+            page=1,
+            payload=json.dumps({"items": [{"id": "s1", "title": "S", "cover_url": cover}]}),
+        )
+    )
     db_session.commit()
 
 
@@ -963,6 +977,19 @@ NOT_SERIES_DERIVED = {
         "per-genre AI cache holds titles only and is gated when served. Walked "
         "in tests/test_discover_genre.py"
     ),
+    "/discover/feed": (
+        "the Discover for me deck: AniList-sourced WorldItems built by the same "
+        "WorldRecs path. Every candidate passes the 18+ gate (isAdult and "
+        "Hentai dropped while it is shut; the adult-comfort answer only "
+        "narrows it further and cannot open it) and the prohibited-tag rule "
+        "(genres AND tags, gate or no gate); a mature source is never named in "
+        "``available`` to a shut gate. Walked in tests/test_discover_api.py"
+    ),
+    "/discover/interview": (
+        "the question catalogue and the caller's own answers (option ids and "
+        "typed titles); no catalog or source data"
+    ),
+    "/discover/interview/next": "one question from the same catalogue",
 }
 
 #: Every path this file actually drives, taken from the tables above so the

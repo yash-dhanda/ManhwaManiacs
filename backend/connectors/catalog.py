@@ -18,6 +18,7 @@ def _site(
     mature: bool = False,
     use_cf: bool = True,
     extra_image_hosts: frozenset[str] = frozenset(),
+    page_size: int = 20,
 ) -> MadaraSiteConfig:
     return MadaraSiteConfig(
         source_id=source_id,
@@ -28,6 +29,7 @@ def _site(
         mature=mature,
         use_cf=use_cf,
         extra_image_hosts=extra_image_hosts,
+        page_size=page_size,
     )
 
 
@@ -152,8 +154,8 @@ MADARA_CATALOG: tuple[MadaraSiteConfig, ...] = (
     _site("manhwaclub", "ManhwaClub", "manhwaclub.net", mature=True, use_cf=False),
     _site("manhwatop", "ManhwaTop", "manhwatop.com", mature=True, use_cf=False),
     _site("manhwaden", "ManhwaDen", "manhwaden.com", mature=True, use_cf=False, extra_image_hosts=frozenset({"remanhwa.me"})),
-    _site("manhwanex", "ManhwaNex", "manhwanex.com", mature=True, use_cf=False),
-    _site("s2manga", "S2Manga", "s2read.com", use_cf=False),
+    # manhwanex and s2manga removed 2026-12-24 after an end-to-end probe from the
+    # VPS: manhwanex.com no longer resolves, s2read.com does not answer.
     # Added 2026-09-05 after an end-to-end probe from the VPS container.
     # Real Madara (wp-content/themes/madara), /manga/ series pages, chapters
     # from the per-series ``{series}/ajax/chapters/`` endpoint — its
@@ -248,20 +250,29 @@ MADARA_CATALOG: tuple[MadaraSiteConfig, ...] = (
         mature=True,
         use_cf=False,
         extra_image_hosts=frozenset({"cdn.allporncomic.com"}),
+        # 24 cards per listing page (counted 2026-11-23); the default 20 made
+        # the reported total and last-page count wrong.
+        page_size=24,
+    ),
+    # Toonily: stock Madara, /serie/ segment, page images on tnlycdn.com
+    # (hotlink-protected, needs the site Referer -- MadaraConnector sends it).
+    # NOT registered by default: toonily.com blocks the production VPS's
+    # datacenter IP, so "toonily" is in ALT_EGRESS_ONLY_CONNECTORS and the
+    # factory skips it unless MM_ALT_EGRESS_PROXY is set and it is listed in
+    # MM_ALT_EGRESS_SOURCES. Tests build the class directly with
+    # build_madara_connector_class.
+    _site(
+        "toonily",
+        "Toonily",
+        "toonily.com",
+        url_segment="serie",
+        mature=True,
+        extra_image_hosts=frozenset({"tnlycdn.com"}),
+        page_size=18,  # 18 cards per listing page (counted 2026-11-23)
     ),
     _site("apcomics", "APComics", "apcomics.org", mature=True, use_cf=False),
     _site("cocomic", "CoComic", "cocomic.co", mature=True, use_cf=False),
-    # Serves its page images from its manhwaclub.net sibling, so the image
-    # proxy's SSRF allowlist needs that host or every page is rejected before
-    # a request is made (the site browses and paginates fine regardless).
-    _site(
-        "manga18x",
-        "Manga18x",
-        "manga18x.net",
-        mature=True,
-        use_cf=False,
-        extra_image_hosts=frozenset({"manhwaclub.net"}),
-    ),
+    # manga18x removed 2026-12-24: every image on it redirects to its home page.
     _site("cucumbermanga", "CucumberManga", "cucumbermanga.com", mature=True, use_cf=False),
     # lilymanga removed 2026-09-22 after an end-to-end probe from the VPS.
     # It browses, searches and lists chapters perfectly — and then every page
@@ -474,7 +485,7 @@ MADARA_CATALOG: tuple[MadaraSiteConfig, ...] = (
     #   mangahe - series slugs are numeric (/manga/49241/) rather than word
     #               slugs. Fine while the connector follows hrefs, but nothing
     #               may derive a slug from a title for this source.
-    _site("manga18free", "Manga18Free", "manga18free.com", mature=True, use_cf=False),
+    # manga18free removed 2026-12-24: the site times out on every request.
     _site("mangaforfree", "MangaForFree", "mangaforfree.com", mature=True, use_cf=False),
     # Probed in the same pass 2026-09-05 and DELIBERATELY NOT ADDED. All four
     # are reachable from the VPS; none of them is a catalog line:
@@ -595,7 +606,8 @@ MADARA_CATALOG: tuple[MadaraSiteConfig, ...] = (
     # it directly is worth its own entry: across the first 3 listing pages the
     # two share only 11 of ~72 slugs, and comicsvalley.net bottoms out at 2
     # pages of listing against 5+ here.
-    _site("allporncomicsco", "AllPornComics (.co)", "allporncomics.co", url_segment="comic", mature=True, use_cf=False),
+    # allporncomicsco removed 2026-12-24: admin-ajax answers 400 and the
+    # ajax/chapters/ route redirects home, so no series lists a chapter.
     # Stock Madara under /read/; admin-ajax answers manga_get_chapters with
     # 400, so the connector settles on ``{series}/ajax/chapters/``. The image
     # CDN is the opaque 3r21zkocdpp9f subdomain rather than anything derived

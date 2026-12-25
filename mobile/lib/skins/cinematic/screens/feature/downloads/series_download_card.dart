@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:manhwamaniacs/features/downloads/models/chapter_identity.dart';
+import 'package:manhwamaniacs/features/downloads/providers/background_downloads.dart';
 import 'package:manhwamaniacs/features/downloads/providers/series_download_summary_provider.dart';
 import 'package:manhwamaniacs/features/downloads/providers/storage_settings_provider.dart';
 import 'package:manhwamaniacs/features/downloads/queue/download_queue_controller.dart';
+import 'package:manhwamaniacs/skins/cinematic/screens/downloads/downloads_copy.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/feature/feature_states.dart';
-
-const String kSeriesForegroundNote =
-    'Downloads run while the app is open; leaving pauses them and coming back '
-    'picks up where they stopped.';
 
 /// `ON THIS DEVICE`: figures from [seriesDownloadSummaryProvider]; absent when
 /// nothing is saved or queued.
@@ -74,7 +72,7 @@ class SeriesDownloadCard extends ConsumerWidget {
           ],
           if (busy) ...[
             const SizedBox(height: 8),
-            Text(kSeriesForegroundNote, style: TextStyle(fontSize: 12, color: t.colorInk60)),
+            Text(ref.watch(downloadsRunInBackgroundProvider) ? kBackgroundNote : kForegroundNote, style: TextStyle(fontSize: 12, color: t.colorInk60)),
           ],
         ],
       ),

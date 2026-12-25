@@ -1,0 +1,1063 @@
+{
+  "questions": [
+    {
+      "id": "formats",
+      "group": "Basics",
+      "prompt": "What do you want to read?",
+      "kind": "multi",
+      "options": [
+        {
+          "id": "manhwa",
+          "label": "Manhwa",
+          "hint": "Korean webtoons"
+        },
+        {
+          "id": "manga",
+          "label": "Manga",
+          "hint": "Japanese"
+        },
+        {
+          "id": "manhua",
+          "label": "Manhua",
+          "hint": "Chinese"
+        },
+        {
+          "id": "novel",
+          "label": "Novels",
+          "hint": "Web and light novels"
+        }
+      ],
+      "scale": null,
+      "max_choices": 4,
+      "max_text": null,
+      "priority": 1
+    },
+    {
+      "id": "country",
+      "group": "Basics",
+      "prompt": "Where should it come from?",
+      "kind": "multi",
+      "options": [
+        {
+          "id": "korea",
+          "label": "Korea",
+          "hint": null
+        },
+        {
+          "id": "japan",
+          "label": "Japan",
+          "hint": null
+        },
+        {
+          "id": "china",
+          "label": "China",
+          "hint": null
+        },
+        {
+          "id": "other",
+          "label": "Elsewhere",
+          "hint": "Taiwan, Thailand, the West"
+        }
+      ],
+      "scale": null,
+      "max_choices": 4,
+      "max_text": null,
+      "priority": 21
+    },
+    {
+      "id": "status",
+      "group": "Basics",
+      "prompt": "Finished or still coming out?",
+      "kind": "single",
+      "options": [
+        {
+          "id": "completed_only",
+          "label": "Completed only",
+          "hint": "I want an ending"
+        },
+        {
+          "id": "ongoing_ok",
+          "label": "Either is fine",
+          "hint": null
+        },
+        {
+          "id": "ongoing_only",
+          "label": "Still releasing",
+          "hint": "I want to keep up"
+        }
+      ],
+      "scale": null,
+      "max_choices": null,
+      "max_text": null,
+      "priority": 7
+    },
+    {
+      "id": "length",
+      "group": "Basics",
+      "prompt": "How long a read?",
+      "kind": "single",
+      "options": [
+        {
+          "id": "short",
+          "label": "Short",
+          "hint": "Under 30 chapters"
+        },
+        {
+          "id": "medium",
+          "label": "Medium",
+          "hint": "30 to 99 chapters"
+        },
+        {
+          "id": "long",
+          "label": "Long",
+          "hint": "100 to 299 chapters"
+        },
+        {
+          "id": "epic",
+          "label": "Epic",
+          "hint": "300+ chapters"
+        },
+        {
+          "id": "any",
+          "label": "Any length",
+          "hint": null
+        }
+      ],
+      "scale": null,
+      "max_choices": null,
+      "max_text": null,
+      "priority": 10
+    },
+    {
+      "id": "recency",
+      "group": "Basics",
+      "prompt": "New or old?",
+      "kind": "single",
+      "options": [
+        {
+          "id": "recent",
+          "label": "Recent",
+          "hint": "Started in the last few years"
+        },
+        {
+          "id": "any",
+          "label": "Any time",
+          "hint": null
+        },
+        {
+          "id": "classics",
+          "label": "Classics",
+          "hint": "A decade old or more"
+        }
+      ],
+      "scale": null,
+      "max_choices": null,
+      "max_text": null,
+      "priority": 22
+    },
+    {
+      "id": "genres_loved",
+      "group": "Genres",
+      "prompt": "Which genres do you love?",
+      "kind": "multi",
+      "options": [
+        {
+          "id": "Action",
+          "label": "Action",
+          "hint": null
+        },
+        {
+          "id": "Adventure",
+          "label": "Adventure",
+          "hint": null
+        },
+        {
+          "id": "Comedy",
+          "label": "Comedy",
+          "hint": null
+        },
+        {
+          "id": "Drama",
+          "label": "Drama",
+          "hint": null
+        },
+        {
+          "id": "Ecchi",
+          "label": "Ecchi",
+          "hint": null
+        },
+        {
+          "id": "Fantasy",
+          "label": "Fantasy",
+          "hint": null
+        },
+        {
+          "id": "Horror",
+          "label": "Horror",
+          "hint": null
+        },
+        {
+          "id": "Mahou Shoujo",
+          "label": "Mahou Shoujo",
+          "hint": null
+        },
+        {
+          "id": "Mecha",
+          "label": "Mecha",
+          "hint": null
+        },
+        {
+          "id": "Music",
+          "label": "Music",
+          "hint": null
+        },
+        {
+          "id": "Mystery",
+          "label": "Mystery",
+          "hint": null
+        },
+        {
+          "id": "Psychological",
+          "label": "Psychological",
+          "hint": null
+        },
+        {
+          "id": "Romance",
+          "label": "Romance",
+          "hint": null
+        },
+        {
+          "id": "Sci-Fi",
+          "label": "Sci-Fi",
+          "hint": null
+        },
+        {
+          "id": "Slice of Life",
+          "label": "Slice of Life",
+          "hint": null
+        },
+        {
+          "id": "Sports",
+          "label": "Sports",
+          "hint": null
+        },
+        {
+          "id": "Supernatural",
+          "label": "Supernatural",
+          "hint": null
+        },
+        {
+          "id": "Thriller",
+          "label": "Thriller",
+          "hint": null
+        }
+      ],
+      "scale": null,
+      "max_choices": 5,
+      "max_text": null,
+      "priority": 2
+    },
+    {
+      "id": "genres_liked",
+      "group": "Genres",
+      "prompt": "Which genres are you happy to try?",
+      "kind": "multi",
+      "options": [
+        {
+          "id": "Action",
+          "label": "Action",
+          "hint": null
+        },
+        {
+          "id": "Adventure",
+          "label": "Adventure",
+          "hint": null
+        },
+        {
+          "id": "Comedy",
+          "label": "Comedy",
+          "hint": null
+        },
+        {
+          "id": "Drama",
+          "label": "Drama",
+          "hint": null
+        },
+        {
+          "id": "Ecchi",
+          "label": "Ecchi",
+          "hint": null
+        },
+        {
+          "id": "Fantasy",
+          "label": "Fantasy",
+          "hint": null
+        },
+        {
+          "id": "Horror",
+          "label": "Horror",
+          "hint": null
+        },
+        {
+          "id": "Mahou Shoujo",
+          "label": "Mahou Shoujo",
+          "hint": null
+        },
+        {
+          "id": "Mecha",
+          "label": "Mecha",
+          "hint": null
+        },
+        {
+          "id": "Music",
+          "label": "Music",
+          "hint": null
+        },
+        {
+          "id": "Mystery",
+          "label": "Mystery",
+          "hint": null
+        },
+        {
+          "id": "Psychological",
+          "label": "Psychological",
+          "hint": null
+        },
+        {
+          "id": "Romance",
+          "label": "Romance",
+          "hint": null
+        },
+        {
+          "id": "Sci-Fi",
+          "label": "Sci-Fi",
+          "hint": null
+        },
+        {
+          "id": "Slice of Life",
+          "label": "Slice of Life",
+          "hint": null
+        },
+        {
+          "id": "Sports",
+          "label": "Sports",
+          "hint": null
+        },
+        {
+          "id": "Supernatural",
+          "label": "Supernatural",
+          "hint": null
+        },
+        {
+          "id": "Thriller",
+          "label": "Thriller",
+          "hint": null
+        }
+      ],
+      "scale": null,
+      "max_choices": 6,
+      "max_text": null,
+      "priority": 15
+    },
+    {
+      "id": "genres_avoid",
+      "group": "Genres",
+      "prompt": "Which genres should never show up?",
+      "kind": "multi",
+      "options": [
+        {
+          "id": "Action",
+          "label": "Action",
+          "hint": null
+        },
+        {
+          "id": "Adventure",
+          "label": "Adventure",
+          "hint": null
+        },
+        {
+          "id": "Comedy",
+          "label": "Comedy",
+          "hint": null
+        },
+        {
+          "id": "Drama",
+          "label": "Drama",
+          "hint": null
+        },
+        {
+          "id": "Ecchi",
+          "label": "Ecchi",
+          "hint": null
+        },
+        {
+          "id": "Fantasy",
+          "label": "Fantasy",
+          "hint": null
+        },
+        {
+          "id": "Horror",
+          "label": "Horror",
+          "hint": null
+        },
+        {
+          "id": "Mahou Shoujo",
+          "label": "Mahou Shoujo",
+          "hint": null
+        },
+        {
+          "id": "Mecha",
+          "label": "Mecha",
+          "hint": null
+        },
+        {
+          "id": "Music",
+          "label": "Music",
+          "hint": null
+        },
+        {
+          "id": "Mystery",
+          "label": "Mystery",
+          "hint": null
+        },
+        {
+          "id": "Psychological",
+          "label": "Psychological",
+          "hint": null
+        },
+        {
+          "id": "Romance",
+          "label": "Romance",
+          "hint": null
+        },
+        {
+          "id": "Sci-Fi",
+          "label": "Sci-Fi",
+          "hint": null
+        },
+        {
+          "id": "Slice of Life",
+          "label": "Slice of Life",
+          "hint": null
+        },
+        {
+          "id": "Sports",
+          "label": "Sports",
+          "hint": null
+        },
+        {
+          "id": "Supernatural",
+          "label": "Supernatural",
+          "hint": null
+        },
+        {
+          "id": "Thriller",
+          "label": "Thriller",
+          "hint": null
+        }
+      ],
+      "scale": null,
+      "max_choices": 6,
+      "max_text": null,
+      "priority": 3
+    },
+    {
+      "id": "themes_loved",
+      "group": "Themes",
+      "prompt": "Which story hooks pull you in?",
+      "kind": "multi",
+      "options": [
+        {
+          "id": "regression",
+          "label": "Regression",
+          "hint": "A second chance at the same life"
+        },
+        {
+          "id": "murim",
+          "label": "Murim / martial arts",
+          "hint": "Sects, masters and the strongest fist"
+        },
+        {
+          "id": "system",
+          "label": "System / leveling",
+          "hint": "Stats, ranks and quests"
+        },
+        {
+          "id": "isekai",
+          "label": "Isekai",
+          "hint": "Another world"
+        },
+        {
+          "id": "reincarnation",
+          "label": "Reincarnation",
+          "hint": "Born again"
+        },
+        {
+          "id": "revenge",
+          "label": "Revenge",
+          "hint": null
+        },
+        {
+          "id": "villainess",
+          "label": "Villainess / romance fantasy",
+          "hint": "Court intrigue and a doomed noble"
+        },
+        {
+          "id": "school",
+          "label": "School / academy",
+          "hint": null
+        },
+        {
+          "id": "tower",
+          "label": "Tower / dungeon",
+          "hint": "Climbing floor by floor"
+        },
+        {
+          "id": "game_world",
+          "label": "Trapped in a game",
+          "hint": null
+        },
+        {
+          "id": "overpowered",
+          "label": "Overpowered lead",
+          "hint": "Already the strongest"
+        },
+        {
+          "id": "underdog",
+          "label": "Underdog's rise",
+          "hint": "From the bottom up"
+        },
+        {
+          "id": "cultivation",
+          "label": "Cultivation",
+          "hint": null
+        },
+        {
+          "id": "survival",
+          "label": "Survival",
+          "hint": null
+        },
+        {
+          "id": "post_apocalyptic",
+          "label": "Post-apocalyptic",
+          "hint": null
+        },
+        {
+          "id": "crime",
+          "label": "Crime",
+          "hint": "Gangs and detectives"
+        }
+      ],
+      "scale": null,
+      "max_choices": 5,
+      "max_text": null,
+      "priority": 4
+    },
+    {
+      "id": "setting",
+      "group": "Themes",
+      "prompt": "Where should it take place?",
+      "kind": "multi",
+      "options": [
+        {
+          "id": "modern",
+          "label": "Modern day",
+          "hint": null
+        },
+        {
+          "id": "historical",
+          "label": "Historical / medieval",
+          "hint": null
+        },
+        {
+          "id": "fantasy_world",
+          "label": "Fantasy world",
+          "hint": null
+        },
+        {
+          "id": "sci_fi",
+          "label": "Sci-fi / future",
+          "hint": null
+        },
+        {
+          "id": "school",
+          "label": "School",
+          "hint": null
+        },
+        {
+          "id": "apocalypse",
+          "label": "Post-apocalypse",
+          "hint": null
+        }
+      ],
+      "scale": null,
+      "max_choices": 3,
+      "max_text": null,
+      "priority": 25
+    },
+    {
+      "id": "protagonist",
+      "group": "Themes",
+      "prompt": "Who is the lead?",
+      "kind": "single",
+      "options": [
+        {
+          "id": "male",
+          "label": "Male lead",
+          "hint": null
+        },
+        {
+          "id": "female",
+          "label": "Female lead",
+          "hint": null
+        },
+        {
+          "id": "ensemble",
+          "label": "Ensemble cast",
+          "hint": null
+        },
+        {
+          "id": "any",
+          "label": "No preference",
+          "hint": null
+        }
+      ],
+      "scale": null,
+      "max_choices": null,
+      "max_text": null,
+      "priority": 19
+    },
+    {
+      "id": "mood",
+      "group": "Mood",
+      "prompt": "What mood are you after?",
+      "kind": "multi",
+      "options": [
+        {
+          "id": "dark",
+          "label": "Dark",
+          "hint": "Grim and heavy"
+        },
+        {
+          "id": "wholesome",
+          "label": "Wholesome",
+          "hint": "Warm and kind"
+        },
+        {
+          "id": "funny",
+          "label": "Funny",
+          "hint": null
+        },
+        {
+          "id": "intense",
+          "label": "Intense",
+          "hint": "Edge-of-seat"
+        },
+        {
+          "id": "emotional",
+          "label": "Emotional",
+          "hint": "Made to cry"
+        },
+        {
+          "id": "mind_games",
+          "label": "Mind games",
+          "hint": "Schemes and twists"
+        },
+        {
+          "id": "chill",
+          "label": "Chill",
+          "hint": "Easy to sink into"
+        }
+      ],
+      "scale": null,
+      "max_choices": 3,
+      "max_text": null,
+      "priority": 6
+    },
+    {
+      "id": "pacing",
+      "group": "Story",
+      "prompt": "How fast should a story move?",
+      "kind": "single",
+      "options": [
+        {
+          "id": "slow",
+          "label": "Slow burn",
+          "hint": "Takes its time"
+        },
+        {
+          "id": "steady",
+          "label": "Steady",
+          "hint": "A bit of both"
+        },
+        {
+          "id": "fast",
+          "label": "Fast",
+          "hint": "Always something happening"
+        }
+      ],
+      "scale": null,
+      "max_choices": null,
+      "max_text": null,
+      "priority": 9
+    },
+    {
+      "id": "romance_level",
+      "group": "Story",
+      "prompt": "How much romance?",
+      "kind": "scale",
+      "options": [],
+      "scale": {
+        "min": 1,
+        "max": 5,
+        "low": "Rarely",
+        "high": "Lots"
+      },
+      "max_choices": null,
+      "max_text": null,
+      "priority": 11
+    },
+    {
+      "id": "action_level",
+      "group": "Story",
+      "prompt": "How much action?",
+      "kind": "scale",
+      "options": [],
+      "scale": {
+        "min": 1,
+        "max": 5,
+        "low": "Rarely",
+        "high": "Lots"
+      },
+      "max_choices": null,
+      "max_text": null,
+      "priority": 12
+    },
+    {
+      "id": "violence_level",
+      "group": "Story",
+      "prompt": "How much violence can you take?",
+      "kind": "scale",
+      "options": [],
+      "scale": {
+        "min": 1,
+        "max": 5,
+        "low": "Keep it clean",
+        "high": "Bring it on"
+      },
+      "max_choices": null,
+      "max_text": null,
+      "priority": 14
+    },
+    {
+      "id": "art_style",
+      "group": "Look",
+      "prompt": "Which art styles draw you in?",
+      "kind": "multi",
+      "options": [
+        {
+          "id": "painted",
+          "label": "Painted",
+          "hint": null
+        },
+        {
+          "id": "cel",
+          "label": "Clean cel shading",
+          "hint": null
+        },
+        {
+          "id": "screentone",
+          "label": "Screentone",
+          "hint": null
+        },
+        {
+          "id": "manhua-3d",
+          "label": "3D manhua",
+          "hint": null
+        },
+        {
+          "id": "sketch",
+          "label": "Sketchy",
+          "hint": null
+        },
+        {
+          "id": "retro",
+          "label": "Retro",
+          "hint": null
+        },
+        {
+          "id": "pastel",
+          "label": "Pastel",
+          "hint": null
+        },
+        {
+          "id": "noir",
+          "label": "Noir",
+          "hint": null
+        },
+        {
+          "id": "chibi",
+          "label": "Chibi",
+          "hint": null
+        },
+        {
+          "id": "watercolour",
+          "label": "Watercolour",
+          "hint": null
+        },
+        {
+          "id": "dark-realism",
+          "label": "Dark realism",
+          "hint": null
+        }
+      ],
+      "scale": null,
+      "max_choices": 3,
+      "max_text": null,
+      "priority": 24
+    },
+    {
+      "id": "deal_breakers",
+      "group": "Limits",
+      "prompt": "Anything that is a deal-breaker?",
+      "kind": "multi",
+      "options": [
+        {
+          "id": "harem",
+          "label": "Harem",
+          "hint": null
+        },
+        {
+          "id": "love_triangle",
+          "label": "Love triangle",
+          "hint": null
+        },
+        {
+          "id": "cheating",
+          "label": "Cheating",
+          "hint": null
+        },
+        {
+          "id": "tragic_ending",
+          "label": "Tragic ending",
+          "hint": "Tragedy tag"
+        },
+        {
+          "id": "hiatus_prone",
+          "label": "Hiatus-prone",
+          "hint": "On hiatus or cancelled"
+        },
+        {
+          "id": "torture",
+          "label": "Torture",
+          "hint": null
+        },
+        {
+          "id": "gore",
+          "label": "Gore",
+          "hint": null
+        },
+        {
+          "id": "sexual_violence",
+          "label": "Sexual violence",
+          "hint": null
+        },
+        {
+          "id": "bullying",
+          "label": "Bullying",
+          "hint": null
+        }
+      ],
+      "scale": null,
+      "max_choices": 9,
+      "max_text": null,
+      "priority": 13
+    },
+    {
+      "id": "adult_comfort",
+      "group": "Limits",
+      "prompt": "How do you feel about adult content?",
+      "kind": "single",
+      "options": [
+        {
+          "id": "none",
+          "label": "None",
+          "hint": "Nothing suggestive"
+        },
+        {
+          "id": "mild",
+          "label": "A little",
+          "hint": "Suggestive is fine, nothing explicit"
+        },
+        {
+          "id": "open",
+          "label": "Fine with it",
+          "hint": "Whatever your 18+ setting allows"
+        }
+      ],
+      "scale": null,
+      "max_choices": null,
+      "max_text": null,
+      "priority": 20
+    },
+    {
+      "id": "favourite_titles",
+      "group": "Titles",
+      "prompt": "What are your all-time favourites?",
+      "kind": "text",
+      "options": [],
+      "scale": null,
+      "max_choices": null,
+      "max_text": 5,
+      "priority": 5
+    },
+    {
+      "id": "disliked_titles",
+      "group": "Titles",
+      "prompt": "What did you drop or dislike?",
+      "kind": "text",
+      "options": [],
+      "scale": null,
+      "max_choices": null,
+      "max_text": 5,
+      "priority": 16
+    },
+    {
+      "id": "discovery",
+      "group": "Discovery",
+      "prompt": "How adventurous should the deck be?",
+      "kind": "single",
+      "options": [
+        {
+          "id": "safe",
+          "label": "Play it safe",
+          "hint": "Mostly what I already like"
+        },
+        {
+          "id": "mix",
+          "label": "A mix",
+          "hint": null
+        },
+        {
+          "id": "surprise",
+          "label": "Surprise me",
+          "hint": "Lots of things I would not pick"
+        }
+      ],
+      "scale": null,
+      "max_choices": null,
+      "max_text": null,
+      "priority": 8
+    },
+    {
+      "id": "popularity",
+      "group": "Discovery",
+      "prompt": "Famous or off the beaten path?",
+      "kind": "single",
+      "options": [
+        {
+          "id": "gems",
+          "label": "Hidden gems",
+          "hint": "Good and lesser known"
+        },
+        {
+          "id": "known",
+          "label": "Well known",
+          "hint": "What everyone is reading"
+        },
+        {
+          "id": "any",
+          "label": "Don't mind",
+          "hint": null
+        }
+      ],
+      "scale": null,
+      "max_choices": null,
+      "max_text": null,
+      "priority": 17
+    },
+    {
+      "id": "min_rating",
+      "group": "Discovery",
+      "prompt": "How good does it have to be?",
+      "kind": "single",
+      "options": [
+        {
+          "id": "any",
+          "label": "Any rating",
+          "hint": null
+        },
+        {
+          "id": "6",
+          "label": "6 / 10 or better",
+          "hint": null
+        },
+        {
+          "id": "7",
+          "label": "7 / 10 or better",
+          "hint": null
+        },
+        {
+          "id": "8",
+          "label": "8 / 10 or better",
+          "hint": null
+        }
+      ],
+      "scale": null,
+      "max_choices": null,
+      "max_text": null,
+      "priority": 23
+    },
+    {
+      "id": "availability",
+      "group": "Discovery",
+      "prompt": "Only what you can read right now?",
+      "kind": "single",
+      "options": [
+        {
+          "id": "mine_only",
+          "label": "Only on my sources",
+          "hint": "Every card is openable"
+        },
+        {
+          "id": "anywhere",
+          "label": "Anywhere",
+          "hint": "Tell me where to find it"
+        }
+      ],
+      "scale": null,
+      "max_choices": null,
+      "max_text": null,
+      "priority": 18
+    }
+  ],
+  "answers": {
+    "formats": [
+      "manhwa"
+    ],
+    "status": "ongoing_ok",
+    "genres_loved": [
+      "Action",
+      "Fantasy"
+    ],
+    "genres_avoid": [
+      "Horror"
+    ],
+    "themes_loved": [
+      "regression",
+      "murim",
+      "system"
+    ],
+    "mood": [
+      "intense"
+    ],
+    "pacing": "fast"
+  },
+  "skipped": [
+    "setting",
+    "art_style"
+  ],
+  "answered": 7,
+  "total": 25,
+  "next_id": "favourite_titles"
+}

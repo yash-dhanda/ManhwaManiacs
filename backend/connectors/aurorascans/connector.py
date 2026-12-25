@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from connectors.aurorascans.mappers import (
@@ -14,14 +15,17 @@ from connectors.aurorascans.mappers import (
     genres_to_browse_modes,
     page_id_chapter_id,
     parse_chapter_id,
+    payload_requires_purchase,
     resolve_sort,
     series_detail_to_series,
     series_list_to_paginated,
 )
-from connectors.base import SourceConnector
+from connectors.base import ChapterLockedError, SourceConnector
+from connectors.http import swallowed
 from connectors.http.cache import TTLCache
 from connectors.http.client import ConnectorHttpError
 from connectors.http.ddg_client import DdgSyncHttpClient
+from connectors.http.source_tuning import tuning_for
 from connectors.models import BrowseMode, Chapter, Page, PaginatedSeriesList, Series
 
 logger = logging.getLogger(__name__)
@@ -46,10 +50,25 @@ class AuroraScansConnector(SourceConnector):
     SUPPORTS_IMPORT = False
 
     def __init__(self) -> None:
-        self._http = DdgSyncHttpClient(API_BASE, headers=API_HEADERS)
-        self._series_cache: TTLCache[Series] = TTLCache(ttl_seconds=300.0)
-        self._chapter_list_cache: TTLCache[list[Chapter]] = TTLCache(ttl_seconds=180.0)
-        self._page_cache: TTLCache[list[Page]] = TTLCache(ttl_seconds=600.0)
+        # The API advertises 60 requests per 30 s (X-RateLimit-*); the numbers
+        # that keep us under it live in connectors/http/source_tuning.py (and
+        # MM_AURORASCANS_* env overrides). The client also reads the headers
+        # and parks itself when the window is nearly spent.
+        tuning = tuning_for(self.SOURCE_TYPE)
+        self._http = DdgSyncHttpClient(
+            API_BASE,
+            headers=API_HEADERS,
+            min_interval=tuning.api_min_interval,
+            burst=tuning.api_burst,
+            max_retries=tuning.max_retries,
+        )
+        self._series_cache: TTLCache[Series] = TTLCache(ttl_seconds=tuning.chapter_cache_seconds)
+        self._chapter_list_cache: TTLCache[list[Chapter]] = TTLCache(
+            ttl_seconds=tuning.chapter_cache_seconds
+        )
+        # Image URLs are static CDN links, so a long TTL is safe, and it keeps
+        # a long download from re-asking the (rate-limited) API per page.
+        self._page_cache: TTLCache[list[Page]] = TTLCache(ttl_seconds=tuning.page_cache_seconds)
         self._genre_cache: TTLCache[list[BrowseMode]] = TTLCache(ttl_seconds=3600.0)
 
     @property
@@ -79,12 +98,20 @@ class AuroraScansConnector(SourceConnector):
     def image_fetch_headers(self) -> dict[str, str]:
         return {"Referer": f"{SITE_BASE}/"}
 
+    #: Ids advertised before the canonical popular/latest/new set. ``resolve_sort`` maps both to the API's ``popular``.
+    LEGACY_SORT_ALIASES = {"top_rated": "popular"}
+
     def list_browse_modes(self) -> list[BrowseMode]:
+        # Canonical order: default (latest) first, then popular, latest, new.
+        # ``top_rated`` was dropped as an exact duplicate of ``popular`` (see
+        # resolve_sort, which still accepts it); /series accepts only latest,
+        # newest, popular and alphabetical (a 400 names them, 2026-11-23), and
+        # page 1 of each differs.
         return [
             BrowseMode(id="latest", label="Latest"),
-            BrowseMode(id="new", label="New"),
             BrowseMode(id="popular", label="Popular"),
-            BrowseMode(id="top_rated", label="Top Rated"),
+            BrowseMode(id="new", label="New"),
+            BrowseMode(id="alphabetical", label="A-Z"),
         ]
 
     def list_genres(self) -> list[BrowseMode]:
@@ -181,7 +208,10 @@ class AuroraScansConnector(SourceConnector):
             return cached
         try:
             payload = self._http.get_json(f"/series/{slug}")
-        except ConnectorHttpError:
+        except ConnectorHttpError as exc:
+            # A 404 is "no such series"; anything else is the source failing,
+            # which the None below would otherwise pass off as the same thing.
+            swallowed.note(exc)
             return None
         if not isinstance(payload, dict):
             return None
@@ -193,29 +223,62 @@ class AuroraScansConnector(SourceConnector):
 
     def get_chapters(self, series_id: str) -> list[Chapter]:
         slug = self._normalize_series_slug(series_id)
-        return self._chapter_list_cache.get_or_set(slug, lambda: self._fetch_chapters(slug))
+        # Single flight, and an empty list is never cached (``get_or_fetch``):
+        # it is either a series with nothing published yet (cheap to ask again)
+        # or a failure noted in ``_fetch_chapters``. A truncated list is never
+        # cached either: a later page failing raises (see ``_fetch_chapters``).
+        return self._chapter_list_cache.get_or_fetch(slug, lambda: self._fetch_chapters(slug))
+
+    def _fetch_chapter_list_page(self, series_slug: str, page: int) -> dict[str, Any]:
+        """One page of the chapter list. Raises ``ConnectorHttpError`` on any
+        failure, including a body that is not a JSON object."""
+        payload = self._http.get_json(
+            f"/series/{series_slug}/chapters",
+            # perPage is capped at 100 by the API (a larger value is a
+            # 400 "perPage must not be greater than 100", 2026-11-23).
+            params={"page": page, "perPage": 100, "sort": "desc"},
+        )
+        if not isinstance(payload, dict):
+            raise ConnectorHttpError("Expected JSON object response.")
+        return payload
 
     def _fetch_chapters(self, series_slug: str) -> list[Chapter]:
         chapters: list[Chapter] = []
-        page = 1
-        total_pages = 1
-        while page <= total_pages:
-            try:
-                payload = self._http.get_json(
-                    f"/series/{series_slug}/chapters",
-                    params={"page": page, "perPage": 100, "sort": "desc"},
-                )
-            except ConnectorHttpError:
-                break
-            if not isinstance(payload, dict):
-                break
-            total_pages = int(payload.get("totalPages") or page)
+
+        def absorb(payload: dict[str, Any]) -> None:
             for entry in payload.get("data") or []:
                 if isinstance(entry, dict):
                     chapter = chapter_item_to_chapter(entry, series_slug=series_slug)
                     if chapter is not None:
                         chapters.append(chapter)
-            page += 1
+
+        try:
+            first = self._fetch_chapter_list_page(series_slug, 1)
+        except ConnectorHttpError as exc:
+            # Nothing fetched yet: the caller's "no chapters" is the honest
+            # answer to a 404 and is what the convention gives a failure too,
+            # so note it for source health.
+            swallowed.note(exc)
+            return []
+        absorb(first)
+        total_pages = int(first.get("totalPages") or 1)
+        # Pages 2..N used to be fetched one after another (a 500-chapter
+        # series is 5 round trips in a row). Once page 1 has said how many
+        # there are, the rest are independent; the client's token bucket
+        # and rate-limit cooldown still bound how fast they go out.
+        if total_pages > 1:
+            rest = range(2, total_pages + 1)
+            with ThreadPoolExecutor(max_workers=min(4, len(rest))) as pool:
+                # Page 2+ failing is raised, not returned short: a list
+                # missing its oldest (or newest) chapters is not "the
+                # chapters", and the reader, progress and update detection
+                # would all take it for the whole series. Raising also keeps
+                # it out of the cache.
+                payloads = list(
+                    pool.map(lambda number: self._fetch_chapter_list_page(series_slug, number), rest)
+                )
+            for payload in payloads:
+                absorb(payload)
         # API returns chapters newest-first (sort=desc); the reader and
         # prev/next navigation (BrowseService.get_reader_chapter) require
         # ascending order, so normalize before returning.
@@ -223,7 +286,12 @@ class AuroraScansConnector(SourceConnector):
         return chapters
 
     def get_chapter_pages(self, chapter_id: str) -> list[Page]:
-        return self._page_cache.get_or_set(chapter_id, lambda: self._fetch_chapter_pages(chapter_id))
+        # Single flight, and a failed fetch (``[]``) is NOT cached: it used to
+        # be, so one 429 on the manifest call pinned "no pages" for the whole
+        # TTL and the queue's retry was served the same failure.
+        return self._page_cache.get_or_fetch(
+            chapter_id, lambda: self._fetch_chapter_pages(chapter_id)
+        )
 
     def _fetch_chapter_pages(self, chapter_id: str) -> list[Page]:
         parsed = parse_chapter_id(chapter_id)
@@ -232,20 +300,37 @@ class AuroraScansConnector(SourceConnector):
         series_slug, chapter_slug = parsed
         try:
             payload = self._http.get_json(f"/series/{series_slug}/chapters/{chapter_slug}")
-        except ConnectorHttpError:
-            return []
+        except ConnectorHttpError as exc:
+            if exc.status_code == 404:
+                # "Chapter not found" from the API itself (measured
+                # 2026-11-23): the one failure that really is an empty list.
+                return []
+            # Anything else is the source failing. BrowseService maps a raised
+            # ConnectorHttpError to a 502; an empty list would have been a
+            # 404 "Chapter not found" about a chapter that exists.
+            raise
         if not isinstance(payload, dict):
             return []
-        pages = chapter_pages_to_pages(chapter_id, payload)
-        if pages:
-            return pages
-        return []
+        if payload_requires_purchase(payload):
+            # Paid chapters are dropped from the list (chapter_item_to_chapter),
+            # so this is a chapter that went paid after the list was cached, a
+            # bookmark, or a pasted link. The API states no unlock time
+            # (``becameFreeAt`` is null until it happens, checked 2026-11-23),
+            # so there is nothing to count down to: locked, no instant.
+            raise ChapterLockedError(None)
+        return chapter_pages_to_pages(chapter_id, payload)
 
     def find_page(self, page_id: str) -> Page | None:
         chapter_id = page_id_chapter_id(page_id)
         if chapter_id is None:
             return None
-        for page in self.get_chapter_pages(chapter_id):
+        try:
+            pages = self.get_chapter_pages(chapter_id)
+        except ChapterLockedError:
+            # A page id only exists for a chapter that served pages, so this
+            # is one that went paid since. To the image route: not there.
+            return None
+        for page in pages:
             if page.id == page_id:
                 return page
         return None

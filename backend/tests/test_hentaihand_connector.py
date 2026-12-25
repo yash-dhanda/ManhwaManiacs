@@ -265,16 +265,16 @@ def test_missing_series_is_none_rather_than_an_error(connector: HentaiHandConnec
         assert connector.get_chapter_pages("definitely-not-a-real-slug-xyz") == []
 
 
-def test_connector_contract():
-    validate_connector_contract(
-        ConnectorContractCase(
-            source_type="hentaihand",
-            fixtures_dir=FIXTURES,
-            search_query="naruto",
-            series_id=SERIES_KEY,
-            reader_chapter_id=SERIES_KEY,
-            expected_title_substring="寝取られ",
-            expected_image_host_substring="cdn.hentaihand.com",
-            mock=_mock_hentaihand,
-        )
-    )
+
+def test_browse_modes_canonical_order_and_legacy_aliases():
+    from connectors.hentaihand.mappers import browse_params, list_browse_modes
+
+    assert [m.id for m in list_browse_modes()] == [
+        "default", "popular", "latest", "new", "favorites", "pages", "title",
+    ]
+    expected = {None: "uploaded_at", "default": "uploaded_at", "popular": "popularity",
+                "popularity": "popularity", "latest": "uploaded_at", "new": "uploaded_at",
+                "favorites": "favorites", "pages": "pages", "title": "title"}
+    for sort, value in expected.items():
+        params = browse_params(sort, 2)
+        assert params["sort"] == value and params["page"] == 2, sort

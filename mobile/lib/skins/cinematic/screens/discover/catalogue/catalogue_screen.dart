@@ -436,6 +436,7 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
                             ],
                           ),
                           const Kicker('No. 04 — Discover / Catalogue'),
+                          const SizedBox(height: CineSpace.s2),
                           HeadingFocus(
                             child: SetHeading(
                                 name,
@@ -447,6 +448,7 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
                                 trigger: SetTrigger.mount,
                               ),
                           ),
+                          const SizedBox(height: CineSpace.s2),
                           if (!(browse.isLoading && state == null))
                             _retrySeconds(err) != null
                                 ? RetryCountdown(

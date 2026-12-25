@@ -5,6 +5,7 @@ import 'package:manhwamaniacs/features/auth/providers/sessions_provider.dart';
 import 'package:manhwamaniacs/features/settings/providers/backup_provider.dart';
 import 'package:manhwamaniacs/features/settings/utils/settings_search.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/settings/pages/backup_page.dart';
+import 'package:manhwamaniacs/skins/cinematic/screens/settings/pages/import_page.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/settings/pages/members_page.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/settings/pages/security_page.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/settings/sections/about_section.dart';
@@ -25,7 +26,7 @@ import 'package:manhwamaniacs/skins/cinematic/screens/settings/sections/server_s
 import 'package:manhwamaniacs/skins/cinematic/screens/settings/sections/storage_section.dart';
 
 /// Where a row exists (a row that is not rendered must not be searchable).
-enum RowGate { always, android, admin, novels, tablet, mature }
+enum RowGate { always, android, ios, admin, novels, tablet, mature, widget }
 
 class SettingsRowSpec {
   const SettingsRowSpec(this.id, this.label, {this.keywords = const [], this.gate = RowGate.always});
@@ -56,6 +57,7 @@ class SettingsPageDef {
 
 final List<SettingsPageDef> settingsPages = [
   SettingsPageDef('security', 'Password & security', 'profile', (_) => const SecurityPage()),
+  SettingsPageDef('import', 'Import library', 'profile', (_) => const ImportPage()),
   SettingsPageDef('members', 'Members', 'admin', (_) => const MembersPage(), adminOnly: true),
   SettingsPageDef('backup', 'Backup & restore', 'admin', (_) => const BackupPage(), adminOnly: true),
 ];
@@ -87,8 +89,12 @@ final List<SettingsSectionDef> allSettingsSections = [
     SettingsRowSpec('switch-profile', 'Switch profile', keywords: ['persona', 'who is reading']),
     SettingsRowSpec('manage-profiles', 'Manage profiles', keywords: ['avatar', 'mood', 'edit profile']),
     SettingsRowSpec('history', 'Reading history', keywords: ['recently read']),
+    SettingsRowSpec('private-reading', 'Private reading', keywords: ['incognito', 'history', 'hide', 'progress']),
+    SettingsRowSpec('import', 'Import from Mihon or Tachiyomi', keywords: ['tachibk', 'backup', 'restore', 'migrate', 'library']),
     SettingsRowSpec('status', 'System status', keywords: ['server health'], gate: RowGate.admin),
     SettingsRowSpec('security', 'Password & security', keywords: ['change password', 'sessions', 'devices', 'sign out everywhere']),
+    SettingsRowSpec('app-lock', 'Lock with Face ID', keywords: ['touch id', 'passcode', 'app lock', 'privacy'], gate: RowGate.ios),
+    SettingsRowSpec('app-lock-after', 'Lock after', keywords: ['face id', 'minutes', 'background'], gate: RowGate.ios),
     SettingsRowSpec('members', 'Members', keywords: ['accounts', 'users'], gate: RowGate.admin),
     SettingsRowSpec('sign-out', 'Sign out', keywords: ['log out']),
   ]),
@@ -103,6 +109,7 @@ final List<SettingsSectionDef> allSettingsSections = [
     SettingsRowSpec('direction', 'Direction', keywords: ['left to right', 'right to left', 'webtoon']),
     SettingsRowSpec('fit', 'Fit', keywords: ['width', 'height', 'original']),
     SettingsRowSpec('zoom', 'Zoom'),
+    SettingsRowSpec('crop-borders', 'Crop page borders', keywords: ['margins', 'white', 'black', 'trim']),
     SettingsRowSpec('side-margin', 'Side margin'),
     SettingsRowSpec('strip-width', 'Strip width', keywords: ['tablet'], gate: RowGate.tablet),
     SettingsRowSpec('gap', 'Gap between pages'),
@@ -157,10 +164,11 @@ final List<SettingsSectionDef> allSettingsSections = [
     SettingsRowSpec('guided-advance', 'Guided view auto-advance', keywords: ['pace by words', 'fixed']),
   ], perProfile: true,),
   SettingsSectionDef('storage', 'Downloads & storage', (_) => const StorageSection(), const [
-    SettingsRowSpec('storage-panel', 'Storage', keywords: ['cap', 'retention', 'wi-fi only', 'downloads', 'free up space', 'cache']),
+    SettingsRowSpec('storage-panel', 'Storage', keywords: ['cap', 'retention', 'wi-fi only', 'downloads', 'background', 'lock screen', 'free up space', 'cache']),
   ]),
   SettingsSectionDef('content', 'Content', (_) => const ContentSection(), const [
     SettingsRowSpec('mature', 'Show mature content (18+)', keywords: ['adult', 'nsfw', 'certificate']),
+    SettingsRowSpec('widget-mature', 'Show 18+ series in the widget', keywords: ['home screen', 'continue reading', 'adult'], gate: RowGate.widget),
     SettingsRowSpec('pinned-sources', 'Manage pinned sources', keywords: ['sources']),
   ], perProfile: true,),
   SettingsSectionDef('circle', 'Circle & privacy', (_) => const CircleSection(), const [
@@ -181,6 +189,7 @@ final List<SettingsSectionDef> allSettingsSections = [
   ], perProfile: true,),
   SettingsSectionDef('notifications', 'Notifications', (_) => const NotificationsSection(), const [
     SettingsRowSpec('notify', 'Notify me about new chapters', keywords: ['bell', 'updates']),
+    SettingsRowSpec('notify-iphone', 'Notifications on this iPhone', keywords: ['alerts', 'lock screen', 'new chapters', 'permission'], gate: RowGate.ios),
     SettingsRowSpec('check-auto', 'Check automatically', keywords: ['schedule'], gate: RowGate.admin),
     SettingsRowSpec('check-startup', 'Check on startup', gate: RowGate.admin),
     SettingsRowSpec('check-interval', 'Check interval', keywords: ['minutes'], gate: RowGate.admin),
@@ -216,19 +225,24 @@ SettingsSectionDef? settingsSectionOf(String slug) => allSettingsSections.where(
 
 /// What decides which sections and rows exist.
 class SettingsEnv {
-  const SettingsEnv({required this.admin, required this.novels, required this.clientDownloads, required this.tablet, required this.android, this.mature = false});
-  final bool admin, novels, clientDownloads, tablet, android;
+  const SettingsEnv({required this.admin, required this.novels, required this.clientDownloads, required this.tablet, required this.android, this.ios = false, this.mature = false, this.widget = false});
+  final bool admin, novels, clientDownloads, tablet, android, ios;
 
   /// This profile's 18+ gate is open (the Circle's `Include 18+ titles` row).
   final bool mature;
 
+  /// This device has a home screen widget the app can fill.
+  final bool widget;
+
   bool allows(RowGate g) => switch (g) {
         RowGate.always => true,
         RowGate.android => android,
+        RowGate.ios => ios,
         RowGate.admin => admin,
         RowGate.novels => novels,
         RowGate.tablet => tablet,
         RowGate.mature => mature,
+        RowGate.widget => widget && mature,
       };
 }
 

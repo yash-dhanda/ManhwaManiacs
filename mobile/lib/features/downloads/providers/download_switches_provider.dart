@@ -14,6 +14,12 @@ final autoNewProvider = NotifierProvider<_BoolSwitch, bool>(
   name: 'autoNew',
 );
 
+/// "Keep downloading in the background" (iPhone only): on by default, per profile.
+final keepDownloadingProvider = NotifierProvider<_BoolSwitch, bool>(
+  () => _BoolSwitch(prefix: 'mm.downloads.background.', fallback: true),
+  name: 'keepDownloading',
+);
+
 class _BoolSwitch extends Notifier<bool> {
   _BoolSwitch({required this.prefix, required this.fallback});
   final String prefix;

@@ -8,6 +8,7 @@ import 'package:manhwamaniacs/features/circle/providers/circle_providers.dart';
 import 'package:manhwamaniacs/features/collections/providers/collection_detail_provider.dart';
 import 'package:manhwamaniacs/features/collections/providers/collections_provider.dart';
 import 'package:manhwamaniacs/features/collections/providers/shared_collections_provider.dart';
+import 'package:manhwamaniacs/features/discover_for_me/providers/deck_controller.dart';
 import 'package:manhwamaniacs/features/downloads/providers/active_download_queue_provider.dart';
 import 'package:manhwamaniacs/features/downloads/providers/downloaded_series_provider.dart';
 import 'package:manhwamaniacs/features/downloads/providers/series_download_status_provider.dart';
@@ -32,6 +33,7 @@ import 'package:manhwamaniacs/features/sources/providers/discover_providers.dart
 import 'package:manhwamaniacs/features/sources/providers/source_pins_provider.dart';
 import 'package:manhwamaniacs/features/sources/providers/source_progress_provider.dart';
 import 'package:manhwamaniacs/features/sources/providers/sources_provider.dart';
+import 'package:manhwamaniacs/features/updates/providers/chapter_notices_provider.dart';
 import 'package:manhwamaniacs/features/updates/providers/updates_provider.dart';
 import 'package:manhwamaniacs/shared/providers/core_providers.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -103,6 +105,8 @@ const Set<String> kMatureGatedBackendServices = {
   'bookmark_service',
   'browse_service',
   'circle_service',
+  // `GET /discover/feed`: the Discover for me deck, filtered per (profile, gate).
+  'discover_feed',
   'followed_series_service',
   // `GET /home`: Tonight's feed, composed per (profile, gate, content kind).
   'home_service',
@@ -166,6 +170,8 @@ final List<void Function(Ref ref)> matureScopedInvalidators = [
   (ref) => ref.invalidate(bookmarksProvider),
   // Update notifications + the unread badge they drive (update_service).
   (ref) => ref.invalidate(updatesProvider),
+  // The titles iPhone notices may show.
+  (ref) => ref.invalidate(chapterNoticesSyncProvider),
   // Dialogue search and per-series coverage (ocr_ingest_service), families.
   (ref) => ref.invalidate(ocrSearchProvider),
   (ref) => ref.invalidate(ocrCoverageProvider),
@@ -196,6 +202,9 @@ final List<void Function(Ref ref)> matureScopedInvalidators = [
   // the gate leaves adult titles on screen until the next submit — and the
   // next submit is a paid request nobody is obliged to make.
   (ref) => ref.invalidate(suggestionsProvider),
+  // The Discover for me deck (discover_feed): the cards already dealt were chosen under the gate that was
+  // open then, so a gate change deals a fresh stack instead of leaving adult covers on screen.
+  (ref) => ref.invalidate(deckControllerProvider),
   // Downloads + narration saves are filtered by the gate on read (mobile-downloads). They watch
   // the gate through this controller, so `ref.invalidate` would be a circular dependency:
   // go through the container.

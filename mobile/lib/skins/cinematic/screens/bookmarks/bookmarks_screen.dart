@@ -177,7 +177,7 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
     final followed = ref.watch(librarySeriesPickerProvider).valueOrNull ?? const <FollowedSeries>[];
     final apiBase = ref.watch(apiBaseUrlProvider);
     final offline = ref.watch(sessionOfflineProvider);
-    final grid = CineGrid.of(context);
+    final grid = CineGrid.page(context);
     final width = MediaQuery.sizeOf(context).width;
     final swipe = width < 600;
     final two = width >= 900;

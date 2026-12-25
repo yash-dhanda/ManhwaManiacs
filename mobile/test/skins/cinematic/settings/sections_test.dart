@@ -3,9 +3,12 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manhwamaniacs/core/error/app_error.dart';
 import 'package:manhwamaniacs/core/utils/result.dart';
+import 'package:manhwamaniacs/features/downloads/providers/mature_gate_provider.dart';
+import 'package:manhwamaniacs/features/reading_widget/reading_widget.dart';
 import 'package:manhwamaniacs/features/updates/models/update_settings.dart';
 import 'package:manhwamaniacs/features/updates/repositories/updates_repository.dart';
 import 'package:manhwamaniacs/shared/providers/repository_providers.dart';
@@ -223,6 +226,20 @@ void main() {
       expect(find.text('Manage pinned sources'), findsOneWidget);
     });
 
+    testWidgets('Show 18+ series in the widget: only with a widget and an open 18+ gate, off until turned on', (tester) async {
+      const label = 'Show 18+ series in the widget';
+      for (final (widget, gate) in [(false, true), (true, false)]) {
+        await pumpSettings(tester, path: '/settings/content', more: [readingWidgetAvailableProvider.overrideWith((ref) async => widget), matureGateOpenProvider.overrideWithValue(gate)]);
+        expect(find.text(label), findsNothing);
+        await tester.pumpWidget(const SizedBox());
+      }
+      final c = await pumpSettings(tester, path: '/settings/content', more: [readingWidgetAvailableProvider.overrideWith((ref) async => true), matureGateOpenProvider.overrideWithValue(true)]);
+      expect(c.read(readingWidgetMatureProvider), isFalse);
+      await tapFinder(tester, switchOf(label));
+      expect(c.read(readingWidgetMatureProvider), isTrue);
+      expect(c.read(sharedPrefsProvider).getBool('mm.widget.mature.u1p1'), isTrue);
+    });
+
     testWidgets('Feel it needs haptics; Play a sample needs UI sounds and plays the set cue', (tester) async {
       final rig = SettingsRig();
       final c = await pumpSettings(tester, rig: rig, path: '/settings/feedback');
@@ -257,6 +274,47 @@ void main() {
       expect(find.textContaining('EVERY 30 MIN'), findsOneWidget);
       expect(find.textContaining('Expected 15 min ago'), findsOneWidget);
       expect(find.text('The server enforces a 5-minute floor.'), findsOneWidget);
+    });
+
+    testWidgets('Notifications on this iPhone: only there, and a refusal says so and opens iPhone Settings', (tester) async {
+      const channel = MethodChannel('mm/chapter_notifier');
+      final calls = <String>[];
+      var granted = false;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        return call.method == 'requestPermission' ? granted : null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+      const label = 'Notifications on this iPhone';
+      await pumpSettings(tester, rig: SettingsRig(admin: false), path: '/settings/notifications');
+      expect(find.text(label), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        // An iPhone 17 Pro Max sideways (less its 62 px sides), then upright.
+        for (final size in const [Size(832, 440), Size(440, 956)]) {
+          await tester.pumpWidget(const SizedBox());
+          await pumpSettings(tester, rig: SettingsRig(admin: false), path: '/settings/notifications', platform: TargetPlatform.iOS, size: size);
+          expect(tester.takeException(), isNull);
+          final toggle = switchOf(label);
+          expect(tester.widget<CineSwitch>(toggle).value, isFalse);
+          granted = false;
+          await tapFinder(tester, toggle);
+          expect(tester.widget<CineSwitch>(toggle).value, isFalse);
+          expect(find.text('Notifications are turned off for this app in iPhone Settings.'), findsOneWidget);
+          final open = find.text('Open iPhone Settings');
+          await tapFinder(tester, open);
+          expect(calls.last, 'openSettings');
+          granted = true;
+          await tapFinder(tester, toggle);
+          expect(tester.widget<CineSwitch>(toggle).value, isTrue);
+          expect(open, findsNothing);
+          expect(tester.takeException(), isNull);
+        }
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
     });
 
     testWidgets('Save after a switch flip leaves an interval above 120 min alone', (tester) async {

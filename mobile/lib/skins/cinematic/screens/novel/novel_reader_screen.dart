@@ -36,6 +36,7 @@ import 'package:manhwamaniacs/features/reader/engine/auto_scroll_model.dart' sho
 import 'package:manhwamaniacs/features/reader/engine/menu_open.dart';
 import 'package:manhwamaniacs/features/reader/engine/reader_chrome_idle.dart';
 import 'package:manhwamaniacs/features/reader/engine/tap_classifier.dart';
+import 'package:manhwamaniacs/features/reader/providers/private_reading_provider.dart';
 import 'package:manhwamaniacs/features/reader/providers/reader_profile_settings.dart';
 import 'package:manhwamaniacs/features/reader/utils/reader_wakelock.dart';
 import 'package:manhwamaniacs/features/settings/providers/a11y_prefs_provider.dart';
@@ -50,6 +51,7 @@ import 'package:manhwamaniacs/skins/cinematic/parts/circle_reactions_block.dart'
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_icon_button.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_rating_card.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_text_field.dart';
+import 'package:manhwamaniacs/skins/cinematic/primitives/layout/cine_grid.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/toast_host.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/toasts.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/listen/audiobook_sheet.dart';
@@ -182,6 +184,18 @@ class _CineNovelReaderState extends ConsumerState<CineNovelReader> with TickerPr
   bool _overArmed = true;
   Timer? _speakerTimer;
   Object? _pageKey;
+  double _notch = 0;
+  Size? _notchSize;
+
+  /// The notch's height, read once per screen size: Android's inset changes as its bars hide, and the text must not move.
+  double _notchTop(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    if (_notchSize != size) {
+      _notchSize = size;
+      _notch = MediaQuery.viewPaddingOf(context).top;
+    }
+    return _notch;
+  }
   bool _ratingShown = false;
   ReaderSystemUi? _appliedUi;
   ProviderSubscription<NovelReaderState>? _sub;
@@ -1215,7 +1229,7 @@ class _CineNovelReaderState extends ConsumerState<CineNovelReader> with TickerPr
               if (i == 0) {
                 return column(
                   Padding(
-                    padding: const EdgeInsets.only(top: 24),
+                    padding: EdgeInsets.only(top: math.max(24, _notchTop(context))),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1340,13 +1354,14 @@ class _CineNovelReaderState extends ConsumerState<CineNovelReader> with TickerPr
     final number = chapter.chapterNumber == null ? null : chapterNumberText(chapter.chapterNumber);
     final series = ref.read(readerSeriesProvider((sourceId: widget.sourceId, seriesKey: widget.seriesKey)));
     final reserve = _reserveListen();
+    final top = math.max(kNovelPageTopPad, _notchTop(context));
     final key = Object.hash(size, type, chapter.chapterKey, _revision, width, reserve);
     if (_pageKey != key) {
       _pageKey = key;
       final opener = novelOpenerHeight(context, hasNumber: number != null, title: chapter.title, wordCount: chapter.wordCount, type: type, width: width) + (reserve ? kListenOpenerReserve : 0);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        _ctl.setViewport(size, margin: margin, bandTop: kNovelPageTopPad, openerHeight: opener);
+        _ctl.setViewport(size, margin: margin, bandTop: top, openerHeight: opener);
         _ctl.paginateNovel(type.measure, type);
         if (!_restored) {
           _restored = true;
@@ -1365,6 +1380,7 @@ class _CineNovelReaderState extends ConsumerState<CineNovelReader> with TickerPr
       pages: pages,
       type: type,
       width: width,
+      top: top,
       stock: stock,
       turn: ref.watch(novelSettingsProvider).novelPageTurn,
       tapZones: ref.watch(novelSettingsProvider).novelTapZones,
@@ -1462,6 +1478,7 @@ class _CineNovelReaderState extends ConsumerState<CineNovelReader> with TickerPr
               runningTitle: title,
               onBack: _leave,
               offline: chapter.isOffline,
+              private: ref.watch(privateReadingProvider),
               savedCopyAgo: chapter.cacheStale ? cacheAge : null,
               titleTrailing: _houseLabel() == null ? null : HouseSoundWaveform(label: _houseLabel()!, onTap: () => unawaited(_typeSheet(toAmbient: true))),
               actions: novelTopActions(
@@ -1483,7 +1500,7 @@ class _CineNovelReaderState extends ConsumerState<CineNovelReader> with TickerPr
       if (s.chapterPercent < 2)
         Positioned(
           top: MediaQuery.viewPaddingOf(context).top + 56,
-          left: tablet ? 32 : 16,
+          left: CineGrid.of(context).left,
           child: _ChromeFade(
             animation: _chromeAnim,
             visible: _chrome,

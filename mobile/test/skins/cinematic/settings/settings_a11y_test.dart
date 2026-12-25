@@ -7,7 +7,7 @@ import 'settings_rig.dart';
 
 const _slugs = [
   'profile', 'appearance', 'reading-manga', 'reading-novels', 'listen', 'ambient', 'storage', 'content', 'circle', 'feedback', 'notifications', 'server', 'admin', 'diagnostics', 'about',
-  'security', 'members', 'backup',
+  'security', 'members', 'backup', 'import',
 ];
 
 void main() {

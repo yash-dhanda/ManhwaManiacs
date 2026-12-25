@@ -79,8 +79,27 @@ verify_backend(){
     echo "no backend interpreter at $PY_BIN (set MM_PY_BIN)" >&2
     exit 1
   fi
-  say "running the backend test suite (fail fast before a slow remote rebuild)"
-  ( cd "$REPO/backend" && "$PY_BIN" -m pytest -q -x --no-header )
+  # Every test file runs exactly once, in its own pytest process, the largest
+  # first and MM_TEST_PARTS at a time: a free slot takes the next file, so one
+  # slow file no longer holds up everything that was grouped with it.
+  local parts="${MM_TEST_PARTS:-16}" logs
+  logs="$(mktemp -d)"
+  ( cd "$REPO/backend" && find tests -name 'test_*.py' -printf '%s %p\n' \
+      | sort -rn | cut -d' ' -f2- ) >"$logs/files"
+  say "running the backend test suite: $(wc -l <"$logs/files") files, $parts at a time"
+  # pytest exits 5 when a file holds only deselected live-network tests. 255
+  # tells xargs to start nothing more.
+  if ! ( cd "$REPO/backend" && LOGS="$logs" PY="$PY_BIN" xargs -P "$parts" -n 1 bash -c '
+      log="$LOGS/$(basename "$1").log"; rc=0
+      "$PY" -m pytest -q -x --no-header -p no:cacheprovider \
+        --basetemp="$LOGS/tmp$$" "$1" >"$log" 2>&1 || rc=$?
+      [ "$rc" = 0 ] || [ "$rc" = 5 ] || { tail -40 "$log" >&2; exit 255; }
+    ' _ <"$logs/files" ); then
+    echo "!! backend tests failed; nothing was deployed. Logs: $logs" >&2
+    exit 1
+  fi
+  say "$(grep -hoE '[0-9]+ passed' "$logs"/*.log | awk '{n += $1} END {print n}') tests passed"
+  rm -rf "$logs"
   say "backend tests OK"
 }
 

@@ -74,7 +74,9 @@ const Map<String, List<String>> _providersByService = {
   // is as stale as any other cached list when the switch flips. Availability
   // is not listed: it reports a key and a counter, neither gated.
   'suggestion_service': ['suggestionsProvider'],
-  'update_service': ['updatesProvider'],
+  'discover_feed': ['deckControllerProvider'],
+  // The titles an iPhone notice may show leave the phone's store with the same switch.
+  'update_service': ['updatesProvider', 'chapterNoticesSyncProvider'],
 };
 
 /// Downloads and narration saves are filtered by the gate on read (mobile-downloads), not by a

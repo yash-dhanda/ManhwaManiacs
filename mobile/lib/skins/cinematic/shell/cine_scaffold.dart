@@ -13,6 +13,7 @@ import 'package:manhwamaniacs/skins/cinematic/navigation.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_banner_strip.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_button.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_content_mode.dart';
+import 'package:manhwamaniacs/skins/cinematic/primitives/layout/cine_grid.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/sheet_route.dart';
 import 'package:manhwamaniacs/skins/cinematic/shell/running_head.dart';
 import 'package:manhwamaniacs/skins/cinematic/tokens.g.dart';
@@ -331,25 +332,26 @@ class _CineScaffoldState extends ConsumerState<CineScaffold> {
         child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: content),
       );
     }
-    if (mq.size.width >= 600) {
-      // The 32 px tablet margin becomes max(32, side inset + 8); screens read it through the grid.
-      content = MediaQuery(
-        data: mq.copyWith(
-          padding: mq.padding.copyWith(
-            left: math.max(mq.padding.left, mq.viewPadding.left),
-            right: math.max(mq.padding.right, mq.viewPadding.right),
-          ),
-        ),
-        child: content,
-      );
-    }
     final topExtent = math.max(_topExtent, widget.customRunningHead ? 0.0 : headBase);
-    if (!widget.overArt && !widget.customRunningHead) {
-      content = MediaQuery(
-        data: MediaQuery.of(context).copyWith(padding: MediaQuery.of(context).padding.copyWith(top: topExtent)),
-        child: content,
-      );
-    }
+    final wide = mq.size.width >= 600;
+    // What the centred column already leaves at each side, so the grid does not clear the notch a second time.
+    final outside = tablet ? CineGrid.columnMargin(mq.size.width) : 0.0;
+    double side(double inset) => math.max(0.0, inset - outside);
+    // One MediaQuery for all of it: of two nested ones the inner put the bare top inset back, and from 600 px every
+    // masthead sat under the running head.
+    content = MediaQuery(
+      data: mq.copyWith(
+        viewInsets: mq.viewInsets.copyWith(bottom: 0), // the page ends above the keyboard, below
+        viewPadding: mq.viewPadding.copyWith(left: side(mq.viewPadding.left), right: side(mq.viewPadding.right)),
+        padding: mq.padding.copyWith(
+          // The 32 px tablet margin becomes max(32, side inset + 8); screens read it through the grid.
+          left: wide ? side(math.max(mq.padding.left, mq.viewPadding.left)) : null,
+          right: wide ? side(math.max(mq.padding.right, mq.viewPadding.right)) : null,
+          top: !widget.overArt && !widget.customRunningHead ? topExtent : null,
+        ),
+      ),
+      child: content,
+    );
 
     return Semantics(
       scopesRoute: true,
@@ -361,7 +363,7 @@ class _CineScaffoldState extends ConsumerState<CineScaffold> {
         child: Material(
           color: const Color(0xFF000000),
           child: Stack(children: [
-            Positioned.fill(child: NotificationListener<ScrollNotification>(onNotification: _onScroll, child: content)),
+            Positioned.fill(bottom: mq.viewInsets.bottom, child: NotificationListener<ScrollNotification>(onNotification: _onScroll, child: content)),
             Positioned(
               top: 0,
               left: 0,

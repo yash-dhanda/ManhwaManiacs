@@ -104,7 +104,7 @@ class _BookViewState extends ConsumerState<BookView> {
   String? _goToCaption;
 
   FeatureData get d => widget.data;
-  ChapterMarks get _marks => ChapterMarks(ref, d);
+  ChapterMarks get _marks => ChapterMarks(ProviderScope.containerOf(context, listen: false), d);
 
   @override
   void initState() {
@@ -334,11 +334,15 @@ class _BookViewState extends ConsumerState<BookView> {
 
   Future<void> _markRead(List<SourceChapterSummary> chapters, String message) async {
     final before = _completed();
-    final marked = await _marks.markRead(chapters, previouslyCompleted: before);
+    // Taken before the await: the Undo below runs after the page may be gone.
+    final marks = _marks;
+    final marked = await marks.markRead(chapters, previouslyCompleted: before);
     if (!mounted) return;
     if (marked == null) return markFailedToast(context);
     feedback(ref, HapticEvent.select);
-    featureToast(context, message, onUndo: () => unawaited(undoOrToast(context, _marks.undoMarkRead(before, marked))));
+    // The Undo runs from the app's messenger, after this page may be gone: its `context` getter throws then.
+    final ctx = context;
+    featureToast(context, message, onUndo: () => unawaited(undoOrToast(ctx, marks.undoMarkRead(before, marked))));
   }
 
   Future<void> _rowMenu(SourceChapterSummary c) async {
@@ -358,14 +362,16 @@ class _BookViewState extends ConsumerState<BookView> {
         final chapters = d.chapters.where((x) => keys.contains(x.id)).toList();
         await _markRead(chapters, 'Marked ${chapters.length} chapters read.');
       case 'unread':
-        final deleted = await _marks.markUnread([c.id]);
+        final marks = _marks;
+        final deleted = await marks.markUnread([c.id]);
         if (!mounted) return;
         if (deleted == null) return markFailedToast(context);
         feedback(ref, HapticEvent.select);
+        final ctx = context;
         featureToast(
           context,
           'Marked chapter${_num(c)} unread.',
-          onUndo: () => unawaited(undoOrToast(context, _marks.undoMarkUnread(deleted, {c.id: c.number}))),
+          onUndo: () => unawaited(undoOrToast(ctx, marks.undoMarkUnread(deleted, {c.id: c.number}))),
         );
       case 'download':
         _startRun([c]);
@@ -519,189 +525,193 @@ class _BookViewState extends ConsumerState<BookView> {
                       showWholeBook: true,
                     )
                   : null,
-              body: CustomScrollView(
-                controller: _scroll,
-                slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-                    sliver: SliverList(
-                      delegate: SliverChildListDelegate([
-                  BookFrontMatter(
-                    kicker:
-                        'NOVEL · ${(formatStatus(s.status) ?? '').toUpperCase()} · ${d.sourceId.toUpperCase()}',
-                    title: s.title,
-                    byline: byline(s.author),
-                    facts: facts,
-                    estimateNote: estimate.sampleSize > 0
-                        ? 'Length estimated from ${estimate.sampleSize} chapters read so far.'
-                        : null,
-                    blurb: blurb,
-                    genres: shelfGenres(s.genres),
-                    sourceId: d.sourceId,
-                    sourceUrl: s.sourceUrl,
-                    coverUrl: cover,
-                    heroTag: heroTag,
-                    onCover: _cover,
-                  ),
-                  const SizedBox(height: 8),
-                  FilledButton(
-                    key: const Key('primary-action'),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 48),
-                      disabledBackgroundColor: t.colorPaper3,
-                      disabledForegroundColor: t.colorInk30,
+              body: SafeArea(
+                top: false,
+                bottom: false,
+                child: CustomScrollView(
+                  controller: _scroll,
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                      sliver: SliverList(
+                        delegate: SliverChildListDelegate([
+                    BookFrontMatter(
+                      kicker:
+                          'NOVEL · ${(formatStatus(s.status) ?? '').toUpperCase()} · ${d.sourceId.toUpperCase()}',
+                      title: s.title,
+                      byline: byline(s.author),
+                      facts: facts,
+                      estimateNote: estimate.sampleSize > 0
+                          ? 'Length estimated from ${estimate.sampleSize} chapters read so far.'
+                          : null,
+                      blurb: blurb,
+                      genres: shelfGenres(s.genres),
+                      sourceId: d.sourceId,
+                      sourceUrl: s.sourceUrl,
+                      coverUrl: cover,
+                      heroTag: heroTag,
+                      onCover: _cover,
                     ),
-                    onPressed: resumeChapter == null || caughtUp ? null : () => _continue(resumeChapter),
-                    child: caughtUp
-                        ? const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [Icon(PhosphorRegular.check, size: 18), SizedBox(width: 8), Text('All caught up')],
-                          )
-                        : Text(
-                            li < 0
-                                ? 'Start reading  │  CH ${reading.isEmpty ? '' : formatChapterNumber(reading.first.number ?? 1)}'
-                                : 'Continue  │  CH ${formatChapterNumber(resumeChapter?.number ?? 0)}'
-                                    '${p != null && p.pageCount > 0 ? ' · ${(p.page * 100 / p.pageCount).round()}%' : ''}',
-                          ),
-                  ),
-                  const SizedBox(height: 8),
-                  PreviouslyOnButton(sourceId: d.sourceId, seriesKey: d.seriesKey, chapterKey: caughtUp ? null : resumeChapter?.id, commands: _commands),
-                  if (audio != null && narrated.isNotEmpty && resumeChapter != null)
-                    OutlinedButton(
-                      key: const Key('listen'),
-                      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
-                      onPressed: () => _open(resumeChapter, listen: true),
-                      child: const Text('Listen'),
-                    )
-                  else if (audio != null)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Text(
-                        "Narration isn't available for this book.",
-                        key: const Key('narration-unavailable'),
-                        style: TextStyle(fontSize: 13, color: t.colorInk60),
+                    const SizedBox(height: 8),
+                    FilledButton(
+                      key: const Key('primary-action'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                        disabledBackgroundColor: t.colorPaper3,
+                        disabledForegroundColor: t.colorInk30,
                       ),
+                      onPressed: resumeChapter == null || caughtUp ? null : () => _continue(resumeChapter),
+                      child: caughtUp
+                          ? const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [Icon(PhosphorRegular.check, size: 18), SizedBox(width: 8), Text('All caught up')],
+                            )
+                          : Text(
+                              li < 0
+                                  ? 'Start reading  │  CH ${reading.isEmpty ? '' : formatChapterNumber(reading.first.number ?? 1)}'
+                                  : 'Continue  │  CH ${formatChapterNumber(resumeChapter?.number ?? 0)}'
+                                      '${p != null && p.pageCount > 0 ? ' · ${(p.page * 100 / p.pageCount).round()}%' : ''}',
+                            ),
                     ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Tooltip(
-                          message: online ? (f == null ? 'Add to library' : 'In your library') : kNeedsConnection,
-                          child: TextButton.icon(
-                            key: const Key('library-toggle'),
-                            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                            icon: Icon(f == null ? PhosphorRegular.plus : PhosphorRegular.check),
-                            label: const Text('LIBRARY'),
-                            onPressed: online ? _toggleLibrary : null,
-                          ),
+                    const SizedBox(height: 8),
+                    PreviouslyOnButton(sourceId: d.sourceId, seriesKey: d.seriesKey, chapterKey: caughtUp ? null : resumeChapter?.id, commands: _commands),
+                    if (audio != null && narrated.isNotEmpty && resumeChapter != null)
+                      OutlinedButton(
+                        key: const Key('listen'),
+                        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                        onPressed: () => _open(resumeChapter, listen: true),
+                        child: const Text('Listen'),
+                      )
+                    else if (audio != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Text(
+                          "Narration isn't available for this book.",
+                          key: const Key('narration-unavailable'),
+                          style: TextStyle(fontSize: 13, color: t.colorInk60),
                         ),
                       ),
-                      if (unsaved > 0 && !running)
+                    Row(
+                      children: [
                         Expanded(
                           child: Tooltip(
-                            message: ref.watch(activeProfileProvider) == null
-                                ? 'Downloads belong to a reading profile.'
-                                : 'Download book',
+                            message: online ? (f == null ? 'Add to library' : 'In your library') : kNeedsConnection,
                             child: TextButton.icon(
-                              key: const Key('download-book'),
+                              key: const Key('library-toggle'),
                               style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                              icon: const Icon(PhosphorRegular.cloudArrowDown),
-                              label: Text('DOWNLOAD $unsaved'),
-                              onPressed: ref.watch(activeProfileProvider) == null ? null : _downloadBook,
+                              icon: Icon(f == null ? PhosphorRegular.plus : PhosphorRegular.check),
+                              label: const Text('LIBRARY'),
+                              onPressed: online ? _toggleLibrary : null,
                             ),
                           ),
                         ),
-                    ],
-                  ),
-                  SeriesDownloadCard(
-                    series: d.identity,
-                    listed: d.chapters.length,
-                    onStorage: () => context.go(ScreenId.downloads.path),
-                  ),
-                  DownloadRunLine(
-                    series: d.identity,
-                    runKeys: _run,
-                    alreadySaved: _runAlreadySaved,
-                    onDismiss: () => setState(() => _run = {}),
-                    onManage: () => context.go(ScreenId.downloads.path),
-                  ),
-                  BookContentsToolbar(
-                    order: order,
-                    onOrder: _setOrder,
-                    selecting: _selection.isActive,
-                    onPick: _selection.isActive ? _selection.end : _selection.begin,
-                    narratedOnly: _narratedOnly,
-                    onNarrated: (v) => setState(() {
-                      _narratedOnly = v;
-                      // The window indexes the list it was taken on; the filter changes that list.
-                      _window = null;
-                    }),
-                    onGoTo: _goTo,
-                    wide: wide,
-                    goToController: _goToCtl,
-                    goToFocus: _goToFocus,
-                    onGoToSubmitted: (q) => _inlineGoTo(q, shown),
-                    goToMatches: _goToMatches,
-                    goToCaption: _goToCaption,
-                    onPickMatch: (c) => _focusOn(c, shown),
-                    showNarrated: audio != null,
-                  ),
-                      ]),
+                        if (unsaved > 0 && !running)
+                          Expanded(
+                            child: Tooltip(
+                              message: ref.watch(activeProfileProvider) == null
+                                  ? 'Downloads belong to a reading profile.'
+                                  : 'Download book',
+                              child: TextButton.icon(
+                                key: const Key('download-book'),
+                                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                                icon: const Icon(PhosphorRegular.cloudArrowDown),
+                                label: Text('DOWNLOAD $unsaved'),
+                                onPressed: ref.watch(activeProfileProvider) == null ? null : _downloadBook,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    sliver: SliverMainAxisGroup(
-                      slivers: bookContentsSlivers(
-                        shown: shown,
-                        window: win,
-                        onWindow: (w) => setState(() => _window = w),
-                        notice: contentsNotice,
-                        startKey: _startKey,
-                        rowBuilder: (c) {
-                          final pr = progress[c.id];
-                          final done = pr?.completed ?? false;
-                          final st = statuses[c.id];
-                          return ContentsRow(
-                            key: ValueKey('row-${c.id}'),
-                            chapter: c,
-                            read: done,
-                            percent: (pr?.pageCount ?? 0) > 0 && !done
-                                ? (pr!.page * 100 / pr.pageCount).round()
-                                : null,
-                            narrated: narrated.contains(c.id),
-                            reactionSlot: ChapterReactionFolio(sourceId: d.sourceId, seriesKey: d.seriesKey, chapterKey: c.id, chapterNumber: c.number),
-                            downloadState: st?.state,
-                            current: c.id == _focus,
-                            selecting: _selection.isActive,
-                            selected: _selection.isSelected(c.id),
-                            onSwipeRead: online && !_selection.isActive
-                                ? () => unawaited(_markRead([c], 'Marked chapter${_num(c)} read.'))
-                                : null,
-                            onMenu: () => unawaited(_rowMenu(c)),
-                            onLongPress: () => unawaited(_rowMenu(c)),
-                            onTap: () {
-                              if (_selection.isActive) {
-                                if (st?.state != DownloadChapterState.complete) {
-                                  _selection.toggle(c.id);
-                                }
-                              } else {
-                                _open(c);
-                              }
-                            },
-                          );
-                        },
+                    SeriesDownloadCard(
+                      series: d.identity,
+                      listed: d.chapters.length,
+                      onStorage: () => context.go(ScreenId.downloads.path),
+                    ),
+                    DownloadRunLine(
+                      series: d.identity,
+                      runKeys: _run,
+                      alreadySaved: _runAlreadySaved,
+                      onDismiss: () => setState(() => _run = {}),
+                      onManage: () => context.go(ScreenId.downloads.path),
+                    ),
+                    BookContentsToolbar(
+                      order: order,
+                      onOrder: _setOrder,
+                      selecting: _selection.isActive,
+                      onPick: _selection.isActive ? _selection.end : _selection.begin,
+                      narratedOnly: _narratedOnly,
+                      onNarrated: (v) => setState(() {
+                        _narratedOnly = v;
+                        // The window indexes the list it was taken on; the filter changes that list.
+                        _window = null;
+                      }),
+                      onGoTo: _goTo,
+                      wide: wide,
+                      goToController: _goToCtl,
+                      goToFocus: _goToFocus,
+                      onGoToSubmitted: (q) => _inlineGoTo(q, shown),
+                      goToMatches: _goToMatches,
+                      goToCaption: _goToCaption,
+                      onPickMatch: (c) => _focusOn(c, shown),
+                      showNarrated: audio != null,
+                    ),
+                        ]),
                       ),
                     ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: Padding(
+                    SliverPadding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: BookCircleSection(sourceId: d.sourceId, seriesKey: d.seriesKey, title: d.series.title, coverUrl: d.series.coverUrl),
+                      sliver: SliverMainAxisGroup(
+                        slivers: bookContentsSlivers(
+                          shown: shown,
+                          window: win,
+                          onWindow: (w) => setState(() => _window = w),
+                          notice: contentsNotice,
+                          startKey: _startKey,
+                          rowBuilder: (c) {
+                            final pr = progress[c.id];
+                            final done = pr?.completed ?? false;
+                            final st = statuses[c.id];
+                            return ContentsRow(
+                              key: ValueKey('row-${c.id}'),
+                              chapter: c,
+                              read: done,
+                              percent: (pr?.pageCount ?? 0) > 0 && !done
+                                  ? (pr!.page * 100 / pr.pageCount).round()
+                                  : null,
+                              narrated: narrated.contains(c.id),
+                              reactionSlot: ChapterReactionFolio(sourceId: d.sourceId, seriesKey: d.seriesKey, chapterKey: c.id, chapterNumber: c.number),
+                              downloadState: st?.state,
+                              current: c.id == _focus,
+                              selecting: _selection.isActive,
+                              selected: _selection.isSelected(c.id),
+                              onSwipeRead: online && !_selection.isActive
+                                  ? () => unawaited(_markRead([c], 'Marked chapter${_num(c)} read.'))
+                                  : null,
+                              onMenu: () => unawaited(_rowMenu(c)),
+                              onLongPress: () => unawaited(_rowMenu(c)),
+                              onTap: () {
+                                if (_selection.isActive) {
+                                  if (st?.state != DownloadChapterState.complete) {
+                                    _selection.toggle(c.id);
+                                  }
+                                } else {
+                                  _open(c);
+                                }
+                              },
+                            );
+                          },
+                        ),
+                      ),
                     ),
-                  ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 96)),
-                ],
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: BookCircleSection(sourceId: d.sourceId, seriesKey: d.seriesKey, title: d.series.title, coverUrl: d.series.coverUrl),
+                      ),
+                    ),
+                    const SliverToBoxAdapter(child: SizedBox(height: 96)),
+                  ],
+                ),
               ),
             ),
           ),

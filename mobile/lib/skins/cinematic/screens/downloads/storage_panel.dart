@@ -10,6 +10,7 @@ import 'package:manhwamaniacs/features/downloads/models/storage_cap.dart';
 import 'package:manhwamaniacs/features/downloads/providers/download_switches_provider.dart';
 import 'package:manhwamaniacs/features/downloads/providers/downloads_storage_providers.dart';
 import 'package:manhwamaniacs/features/downloads/providers/storage_settings_provider.dart';
+import 'package:manhwamaniacs/features/downloads/services/download_keep_alive.dart';
 import 'package:manhwamaniacs/features/settings/providers/settings_provider.dart';
 import 'package:manhwamaniacs/features/settings/services/metadata_cache.dart';
 import 'package:manhwamaniacs/skins/cinematic/a11y/folio.dart';
@@ -95,6 +96,17 @@ class StoragePanel extends ConsumerWidget {
             label: 'Download on Wi-Fi only',
           ),
         ),
+        if (ref.watch(downloadKeepAliveProvider) != null)
+          CineSettingsRow(
+            label: 'Keep downloading in the background',
+            onTap: () => ref.read(keepDownloadingProvider.notifier).set(!ref.read(keepDownloadingProvider)),
+            description: 'Downloads go on when you leave the app or lock the phone, with progress on the lock screen.',
+            control: CineSwitch(
+              value: ref.watch(keepDownloadingProvider),
+              onChanged: (v) => ref.read(keepDownloadingProvider.notifier).set(v),
+              label: 'Keep downloading in the background',
+            ),
+          ),
         CineSettingsRow(
           label: 'Save the next chapter while I read',
           onTap: () => ref.read(saveNextProvider.notifier).set(!ref.read(saveNextProvider)),
@@ -224,8 +236,9 @@ class _ImageCache extends ConsumerWidget {
           label: 'Clear image cache',
           variant: CineButtonVariant.quiet,
           onPressed: () async {
+            final container = ProviderScope.containerOf(context, listen: false);
             await ref.read(settingsActionsProvider).clearImageCache();
-            ref.read(cineToastsProvider.notifier).info('Image cache cleared.');
+            container.read(cineToastsProvider.notifier).info('Image cache cleared.');
           },
         ),
       ],

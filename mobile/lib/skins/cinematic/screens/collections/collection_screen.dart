@@ -259,7 +259,7 @@ class _CollectionScreenState extends ConsumerState<CollectionScreen> {
     final scope = ref.watch(contentModeScopeProvider);
     final gate = ref.watch(matureGateOpenProvider);
     final apiBase = ref.watch(apiBaseUrlProvider);
-    final grid = CineGrid.of(context);
+    final grid = CineGrid.page(context);
     final width = MediaQuery.sizeOf(context).width;
     _perRow = width >= 600 ? 5 : 3;
 
@@ -483,9 +483,10 @@ class _CollectionScreenState extends ConsumerState<CollectionScreen> {
     final pid = ref.watch(activeProfileProvider)?.id;
     final sharingOn = pid == null || (ref.watch(sharingProvider(pid)).valueOrNull?.activity ?? false);
     return Padding(
-      padding: EdgeInsets.only(bottom: c.space4),
+      padding: EdgeInsets.symmetric(vertical: c.space4),
       child: Wrap(spacing: c.space2, runSpacing: c.space2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        if (!smart) CineButton(key: const Key('collection-add'), label: 'Add series', variant: CineButtonVariant.secondary, onPressed: () => unawaited(_add(d))),
+        // A row of its own on phones, so the quiet actions share one line under it.
+        if (!smart) CineButton(key: const Key('collection-add'), label: 'Add series', variant: CineButtonVariant.secondary, fullWidth: MediaQuery.sizeOf(context).width < 600, onPressed: () => unawaited(_add(d))),
         CineButton(key: const Key('collection-edit'), label: 'Edit', variant: CineButtonVariant.quiet, icon: CineIconRole.edit, onPressed: () => unawaited(_edit(d))),
         if (sharingOn)
           CineButton(
@@ -585,6 +586,7 @@ class _CollectionScreenState extends ConsumerState<CollectionScreen> {
     final geo = ShelfGeometry.of(context, ShelfDensity.wall);
     if (loading) {
       return GridView.builder(
+        padding: EdgeInsets.zero, // else the page's top inset opens a gap above the covers
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         gridDelegate: geo.delegate,
@@ -610,6 +612,7 @@ class _CollectionScreenState extends ConsumerState<CollectionScreen> {
       );
     }
     return GridView.builder(
+      padding: EdgeInsets.zero, // else the page's top inset opens a gap above the covers
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       gridDelegate: geo.delegate,
@@ -636,7 +639,7 @@ class CollectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.cine;
-    final grid = CineGrid.of(context);
+    final grid = CineGrid.page(context);
     final smart = detail.rules != null;
     final kicker = '${smart ? 'SMART SHELF' : 'SHELF'} · $count SERIES';
     final desc = detail.description?.trim() ?? '';

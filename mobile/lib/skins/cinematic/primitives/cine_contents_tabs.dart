@@ -176,7 +176,7 @@ class _CineContentsTabsState extends State<CineContentsTabs> {
           // Inside a gutter the first label starts on it instead of 16 px in.
           padding: EdgeInsets.only(left: i == 0 && CineGutter.bleedOf(context) > 0 ? 0 : c.space4, right: c.space4),
           transform: st.pressed ? Matrix4.translationValues(0, 1, 0) : null,
-          child: Stack(alignment: Alignment.bottomCenter, children: [
+          child: Stack(alignment: Alignment.center, children: [
             Center(
               widthFactor: 1,
               child: Row(mainAxisSize: MainAxisSize.min, children: [

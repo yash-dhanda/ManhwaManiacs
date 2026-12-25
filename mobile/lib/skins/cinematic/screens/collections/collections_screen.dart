@@ -171,7 +171,7 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
     final sort = ref.watch(collectionSortProvider);
     final followed = ref.watch(librarySeriesPickerProvider).valueOrNull ?? const <FollowedSeries>[];
     final apiBase = ref.watch(apiBaseUrlProvider);
-    final grid = CineGrid.of(context);
+    final grid = CineGrid.page(context);
     final width = MediaQuery.sizeOf(context).width;
     final wide = width >= 768;
     _perRow = width >= 900 ? 3 : (width >= 600 ? 2 : 1);
@@ -253,7 +253,8 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
     }
 
     final slivers = <Widget>[
-      SliverToBoxAdapter(child: _toolbar(context, wide, grid)),
+      // With no shelves the notice below carries New shelf; there is nothing to search or sort.
+      if (_all.isNotEmpty || async.isLoading || async.hasError) SliverToBoxAdapter(child: _toolbar(context, wide, grid)),
     ];
     if (async.isLoading && _all.isEmpty) {
       slivers.add(SliverPadding(
@@ -422,7 +423,7 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
     if (wide && MediaQuery.textScalerOf(context).scale(16) / 16 >= 1.5) {
       // Large text: the search field takes a row, the buttons wrap under it.
       return Padding(
-        padding: EdgeInsets.fromLTRB(grid.left, 0, grid.right, c.space3),
+        padding: EdgeInsets.fromLTRB(grid.left, c.space3, grid.right, c.space3),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           searchField,
           SizedBox(height: c.space2),
@@ -432,7 +433,7 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
     }
     if (wide) {
       return Padding(
-        padding: EdgeInsets.fromLTRB(grid.left, 0, grid.right, c.space3),
+        padding: EdgeInsets.fromLTRB(grid.left, c.space3, grid.right, c.space3),
         child: Row(children: [
           Expanded(child: searchField),
           SizedBox(width: c.space3),

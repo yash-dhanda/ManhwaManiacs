@@ -207,7 +207,7 @@ class ShelfTile extends ConsumerWidget {
             builder: (context) {
               Rect rect() => globalRectOf(context);
               final poster = GlassPoster(
-                cover: GlassCoverHero(sourceId: s.sourceId, seriesKey: s.seriesKey, child: HomeCoverImage(url: s.coverUrl, width: width)),
+                cover: GlassCoverHero(sourceId: s.sourceId, seriesKey: s.seriesKey, child: HomeCoverImage(url: s.coverUrl, width: width, name: s.title)),
                 title: s.title,
                 width: width,
                 lMax: s.ambient == null ? 0.5 : 0.6,

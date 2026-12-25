@@ -1,6 +1,8 @@
 // ignore_for_file: directives_ordering
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:manhwamaniacs/features/downloads/providers/background_downloads.dart';
+import 'package:manhwamaniacs/features/downloads/services/download_keep_alive.dart';
 import 'package:manhwamaniacs/features/downloads/models/download_chapter_state.dart';
 import 'package:manhwamaniacs/features/downloads/models/saved_chapter.dart';
 import 'package:manhwamaniacs/features/downloads/queue/download_queue_controller.dart';
@@ -103,10 +105,45 @@ void main() {
       );
       expect(find.text('DOWNLOADING'), findsOneWidget);
       expect(find.text('CH 12 · PAGE 7 OF 40'), findsOneWidget);
-      expect(find.text('2 more chapters downloading alongside'), findsOneWidget);
+      expect(find.textContaining('alongside'), findsNothing);
       expect(find.text('1 of 2 saved in this series'), findsOneWidget);
       expect(find.text('Pause all'), findsOneWidget);
       expect(find.textContaining('Downloads run while the app is open'), findsOneWidget);
+    });
+
+    testWidgets('every chapter in flight gets its own live row and a combined speed', (tester) async {
+      final a = chapter(1, '12', state: DownloadChapterState.downloading, bytes: 0);
+      final b = chapter(2, '13', state: DownloadChapterState.downloading, bytes: 0);
+      final c = chapter(3, '14', state: DownloadChapterState.downloading, bytes: 0);
+      await pumpDownloads(
+        tester,
+        rig: Rig(
+          groups: [series([a, b, c])],
+          queue: [a, b, c],
+          queueState: DownloadQueueState(
+            isDownloading: true,
+            currentChapter: a.identity,
+            pagesDone: 10,
+            pageTotal: 20,
+            activeChapterCount: 3,
+            live: [
+              ChapterLiveProgress(identity: a.identity, rowId: a.rowId, pagesDone: 10, pageTotal: 20, bytesDone: 2 * 1024 * 1024, bytesPerSec: 1024 * 1024),
+              ChapterLiveProgress(identity: b.identity, rowId: b.rowId, pagesDone: 5, pageTotal: 20, bytesDone: 1024 * 1024, bytesPerSec: 512 * 1024),
+              ChapterLiveProgress(identity: c.identity, rowId: c.rowId),
+            ],
+          ),
+        ),
+      );
+      expect(find.byKey(const Key('live-downloads')), findsOneWidget);
+      expect(find.byKey(ValueKey('live-row-${a.rowId}')), findsOneWidget);
+      expect(find.byKey(ValueKey('live-row-${b.rowId}')), findsOneWidget);
+      expect(find.byKey(ValueKey('live-row-${c.rowId}')), findsOneWidget);
+      // 1.0 + 0.5 MB/s, three chapters, 15 of 40 pages.
+      expect(find.text('1.5 MB/S · 3 CHAPTERS · 37%'), findsOneWidget);
+      expect(find.text('50%'), findsOneWidget);
+      expect(find.text('25%'), findsOneWidget);
+      expect(find.text('10 OF 20'), findsOneWidget);
+      expect(find.textContaining('alongside'), findsNothing);
     });
 
     testWidgets('Show queue lists rows with Retry and Remove from queue', (tester) async {
@@ -196,6 +233,28 @@ void main() {
         await tester.scrollUntilVisible(find.text(s), 200, scrollable: find.byType(Scrollable).last);
         expect(find.text(s), findsOneWidget, reason: s);
       }
+      expect(find.text('Keep downloading in the background'), findsNothing, reason: 'only an iPhone can');
     });
+
+    for (final size in const [Size(440, 956), Size(956, 440)]) {
+      testWidgets('on an iPhone the background switch is there and on (${size.width.toInt()} wide)', (tester) async {
+        final r = await pumpDownloads(
+          tester,
+          tab: 'storage',
+          platform: TargetPlatform.iOS,
+          size: size,
+          rig: Rig(extra: [downloadKeepAliveProvider.overrideWithValue(DownloadKeepAlive())]),
+        );
+        final row = find.text('Keep downloading in the background');
+        await tester.scrollUntilVisible(row, 200, scrollable: find.byType(Scrollable).last);
+        await Scrollable.ensureVisible(tester.element(row), alignment: 0.5);
+        await settle(tester);
+        expect(r.container.read(downloadsRunInBackgroundProvider), isTrue);
+        await tester.tap(row);
+        await settle(tester);
+        expect(r.container.read(downloadsRunInBackgroundProvider), isFalse);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }

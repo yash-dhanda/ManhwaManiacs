@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:manhwamaniacs/core/error/error_reporter.dart';
+import 'package:manhwamaniacs/core/logging/app_logger.dart';
+import 'package:manhwamaniacs/features/downloads/providers/background_downloads.dart';
 import 'package:manhwamaniacs/features/downloads/providers/bookmark_outbox_provider.dart';
 import 'package:manhwamaniacs/features/downloads/providers/currently_open_chapter_provider.dart';
 import 'package:manhwamaniacs/features/downloads/providers/downloads_scope.dart';
@@ -13,6 +16,8 @@ import 'package:manhwamaniacs/features/downloads/providers/storage_settings_prov
 import 'package:manhwamaniacs/features/downloads/queue/download_queue_controller.dart';
 import 'package:manhwamaniacs/features/ocr/controllers/ocr_run_controller.dart';
 import 'package:manhwamaniacs/features/profiles/providers/profile_queues.dart';
+import 'package:manhwamaniacs/features/reader/utils/reader_wakelock.dart';
+import 'package:manhwamaniacs/features/sources/providers/cover_prefetch_provider.dart';
 import 'package:manhwamaniacs/features/sources/providers/source_progress_backfill.dart';
 
 /// Wraps the app and drives every piece of 1c-M3 that has to run on a
@@ -24,8 +29,8 @@ import 'package:manhwamaniacs/features/sources/providers/source_progress_backfil
 ///   first app open after 48 hours have elapsed".
 /// - **Download queue resume** on launch (picks up any `queued`/`downloading`
 ///   row a previous run left behind) and **foreground gating** — paused the
-///   instant the app backgrounds, resumed the instant it returns, so a
-///   chapter mid-download is a durable, resumable no-op rather than a
+///   instant the app backgrounds (on an iPhone [BackgroundDownloads] may keep
+///   it going), resumed the instant it returns, so a chapter mid-download is a durable, resumable no-op rather than a
 ///   silent stall.
 /// - **Progress outbox flush** on launch, resume, and connectivity regained
 ///   — a save made offline reaches the server the moment any of those give
@@ -57,9 +62,17 @@ class _DownloadsLifecycleGateState extends ConsumerState<DownloadsLifecycleGate>
     with WidgetsBindingObserver {
   StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
 
+  /// Covers of every source, after the first screen has had the connection to itself.
+  Timer? _coverTimer;
+
+  /// Null where downloads pause as soon as the app is off screen.
+  late final BackgroundDownloads? _background;
+  DateTime? _coversAt;
+
   @override
   void initState() {
     super.initState();
+    _background = ref.read(backgroundDownloadsProvider);
     WidgetsBinding.instance.addObserver(this);
     _connectivitySubscription = Connectivity().onConnectivityChanged.listen((results) {
       if (results.any((r) => r != ConnectivityResult.none)) {
@@ -85,8 +98,17 @@ class _DownloadsLifecycleGateState extends ConsumerState<DownloadsLifecycleGate>
         // The launch pass ran before the session was known, so a skin switch or an onboarding
         // finish that never reached the server goes now.
         unawaited(ref.read(profileQueuesFlushProvider)());
+        _coversAt = null;
+        _scheduleCovers();
       });
     });
+    // The phone locking itself stopped every long download.
+    ref.listenManual<bool>(
+      downloadQueueControllerProvider.select((s) => s.isDownloading),
+      (previous, next) {
+        if (previous != next && (next || previous != null)) ref.read(downloadsKeepAwakeProvider)(next);
+      },
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) => _onActive(isLaunch: true));
   }
 
@@ -95,13 +117,17 @@ class _DownloadsLifecycleGateState extends ConsumerState<DownloadsLifecycleGate>
     final controller = ref.read(downloadQueueControllerProvider.notifier);
     final ocr = ref.read(ocrRunControllerProvider.notifier);
     if (state == AppLifecycleState.resumed) {
+      _background?.back();
       controller.setForeground(true);
       ocr.setForeground(true);
       _onActive(isLaunch: false);
-    } else {
-      // Foreground-only downloads (spec §3): pause before the queue's next
+    } else if (state != AppLifecycleState.inactive) {
+      // `inactive` is Control Centre, a notification or a call banner over the running app: nothing is about to be
+      // suspended, and pausing for it stopped the queue on every swipe.
+      //
+      // Unless something keeps the app running: pause before the queue's next
       // network call rather than let it race an app that's about to suspend.
-      controller.setForeground(false);
+      if (!(_background?.leave(state) ?? false)) controller.setForeground(false);
       // Same for an in-flight OCR run (spec §4) — it holds between pages
       // rather than being cancelled, so nothing already recognized is lost.
       ocr.setForeground(false);
@@ -116,6 +142,21 @@ class _DownloadsLifecycleGateState extends ConsumerState<DownloadsLifecycleGate>
     unawaited(ref.read(bookmarkOutboxControllerProvider).flush());
     unawaited(ref.read(bookmarkOutboxControllerProvider).sync());
     unawaited(ref.read(profileQueuesFlushProvider)());
+    unawaited(appErrorReporter.flush());
+    _scheduleCovers();
+  }
+
+  void _scheduleCovers() {
+    final last = _coversAt;
+    if (last != null && DateTime.now().difference(last) < const Duration(hours: 1)) return;
+    if (ref.read(activeDownloadsScopeIdProvider) == null) return;
+    _coverTimer?.cancel();
+    _coverTimer = Timer(const Duration(seconds: 4), () async {
+      if (!mounted) return;
+      await ref.read(coverPrefetcherProvider).run();
+      // Left halfway: the next return to the app carries on instead of waiting the hour.
+      if (mounted && WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused) _coversAt = DateTime.now();
+    });
   }
 
   /// Queues this profile's stranded Sources-tab progress (once per profile,
@@ -123,13 +164,20 @@ class _DownloadsLifecycleGateState extends ConsumerState<DownloadsLifecycleGate>
   /// the backfilled rows leave in the same flush rather than waiting for the
   /// next trigger.
   Future<void> _backfillThenFlushProgress() async {
-    // Both read now, while this state is certainly mounted.
-    final backfill = ref.read(sourceProgressBackfillProvider);
-    final outbox = ref.read(progressOutboxControllerProvider);
-    final stamper = ref.read(matureStamperProvider);
-    await stamper.restampMissing();
-    await backfill.run();
-    await outbox.flush();
+    // Callers do not await this (launch, resume, scope change): a throw from the stamper or the
+    // backfill would be an uncaught async error. Each trigger repeats the pass, so a failed one is
+    // simply retried.
+    try {
+      // Both read now, while this state is certainly mounted.
+      final backfill = ref.read(sourceProgressBackfillProvider);
+      final outbox = ref.read(progressOutboxControllerProvider);
+      final stamper = ref.read(matureStamperProvider);
+      await stamper.restampMissing();
+      await backfill.run();
+      await outbox.flush();
+    } catch (error, stackTrace) {
+      appLogger.w('progress backfill/flush failed', error, stackTrace);
+    }
   }
 
   Future<void> _sweep() async {
@@ -158,6 +206,7 @@ class _DownloadsLifecycleGateState extends ConsumerState<DownloadsLifecycleGate>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _coverTimer?.cancel();
     unawaited(_connectivitySubscription?.cancel());
     super.dispose();
   }

@@ -180,13 +180,15 @@ class _MangaFeatureViewState extends ConsumerState<MangaFeatureView>
         ref.watch(sourceSeriesProgressProvider((sourceId: d.sourceId, seriesId: d.seriesKey)));
     final selectable = [
       for (final c in d.readingOrder)
-        (
-          key: c.id,
-          number: c.number,
-          title: c.title,
-          isRead: progress[c.id]?.completed ?? false,
-          isDownloaded: statuses[c.id]?.state == DownloadChapterState.complete,
-        ),
+        // A chapter still in early access is not offered to "Next 10" / "All": there is nothing to download yet.
+        if (!c.isLocked())
+          (
+            key: c.id,
+            number: c.number,
+            title: c.title,
+            isRead: progress[c.id]?.completed ?? false,
+            isDownloaded: statuses[c.id]?.state == DownloadChapterState.complete,
+          ),
     ];
     final wide = MediaQuery.sizeOf(context).width >= 600;
     final circle = circleTabState(ref);
@@ -225,13 +227,14 @@ class _MangaFeatureViewState extends ConsumerState<MangaFeatureView>
           ),
         );
 
+    final inset = MediaQuery.viewPaddingOf(context);
     final runningHead = Positioned(
       top: 0,
       left: 0,
       right: 0,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
-        padding: EdgeInsets.only(top: topPad, left: 4, right: 4),
+        padding: EdgeInsets.only(top: topPad, left: 4 + inset.left, right: 4 + inset.right),
         decoration: BoxDecoration(
           color: scrolled ? const Color(0xFF000000) : Colors.transparent,
           border: Border(bottom: BorderSide(color: scrolled ? t.colorRule1 : Colors.transparent)),
@@ -311,7 +314,7 @@ class _MangaFeatureViewState extends ConsumerState<MangaFeatureView>
                             ),
                             if (widget.offlineEdition || widget.savedCopy != null)
                               Padding(
-                                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                                padding: EdgeInsets.fromLTRB(16 + inset.left, 8, 16 + inset.right, 0),
                                 child: Wrap(spacing: 8, children: [
                                   if (widget.offlineEdition) const FeatureBadge('OFFLINE EDITION'),
                                   if (widget.savedCopy != null)
@@ -361,17 +364,21 @@ class _MangaFeatureViewState extends ConsumerState<MangaFeatureView>
                         ),
                       ),
                     ],
-                    body: TabBarView(
-                      controller: _tabController,
-                      children: [
-                        for (final tab in _tabs) Builder(builder: tab.panelBuilder),
-                      ],
+                    body: SafeArea(
+                      top: false,
+                      bottom: false,
+                      child: TabBarView(
+                        controller: _tabController,
+                        children: [
+                          for (final tab in _tabs) Builder(builder: tab.panelBuilder),
+                        ],
+                      ),
                     ),
                   ),
                   runningHead,
                   if (mature)
                     Positioned(
-                      left: 16,
+                      left: 16 + inset.left,
                       top: topPad + 60,
                       child: RatingCard(descriptors: RatingCard.descriptorsFor(d.series.genres)),
                     ),
