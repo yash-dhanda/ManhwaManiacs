@@ -430,14 +430,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
             tags: tags,
             novels: novels,
             offline: offline,
-            searchOpen: _searchOpen,
+            // A search typed sideways stays visible upright, where the field is folded away.
+            searchOpen: _searchOpen || q.q.isNotEmpty,
             searchController: _search,
             searchFocus: _searchFocus,
             onQuery: (next) => _q.set(next),
             onSearchChanged: _onSearchChanged,
             onSearchSubmit: _searchNow,
             onToggleSearch: () {
-              setState(() => _searchOpen = !_searchOpen);
+              setState(() => _searchOpen = !(_searchOpen || q.q.isNotEmpty));
               if (!_searchOpen) {
                 _search.clear();
                 _searchNow('');

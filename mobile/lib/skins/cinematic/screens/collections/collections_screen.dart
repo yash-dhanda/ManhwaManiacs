@@ -253,7 +253,8 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
     }
 
     final slivers = <Widget>[
-      SliverToBoxAdapter(child: _toolbar(context, wide, grid)),
+      // With no shelves the notice below carries New shelf; there is nothing to search or sort.
+      if (_all.isNotEmpty || async.isLoading || async.hasError) SliverToBoxAdapter(child: _toolbar(context, wide, grid)),
     ];
     if (async.isLoading && _all.isEmpty) {
       slivers.add(SliverPadding(
