@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:manhwamaniacs/core/error/error_reporter.dart';
 import 'package:manhwamaniacs/core/logging/app_logger.dart';
+import 'package:manhwamaniacs/features/downloads/providers/background_downloads.dart';
 import 'package:manhwamaniacs/features/downloads/providers/bookmark_outbox_provider.dart';
 import 'package:manhwamaniacs/features/downloads/providers/currently_open_chapter_provider.dart';
 import 'package:manhwamaniacs/features/downloads/providers/downloads_scope.dart';
@@ -28,8 +29,8 @@ import 'package:manhwamaniacs/features/sources/providers/source_progress_backfil
 ///   first app open after 48 hours have elapsed".
 /// - **Download queue resume** on launch (picks up any `queued`/`downloading`
 ///   row a previous run left behind) and **foreground gating** — paused the
-///   instant the app backgrounds, resumed the instant it returns, so a
-///   chapter mid-download is a durable, resumable no-op rather than a
+///   instant the app backgrounds (on an iPhone [BackgroundDownloads] may keep
+///   it going), resumed the instant it returns, so a chapter mid-download is a durable, resumable no-op rather than a
 ///   silent stall.
 /// - **Progress outbox flush** on launch, resume, and connectivity regained
 ///   — a save made offline reaches the server the moment any of those give
@@ -63,11 +64,15 @@ class _DownloadsLifecycleGateState extends ConsumerState<DownloadsLifecycleGate>
 
   /// Covers of every source, after the first screen has had the connection to itself.
   Timer? _coverTimer;
+
+  /// Null where downloads pause as soon as the app is off screen.
+  late final BackgroundDownloads? _background;
   DateTime? _coversAt;
 
   @override
   void initState() {
     super.initState();
+    _background = ref.read(backgroundDownloadsProvider);
     WidgetsBinding.instance.addObserver(this);
     _connectivitySubscription = Connectivity().onConnectivityChanged.listen((results) {
       if (results.any((r) => r != ConnectivityResult.none)) {
@@ -112,6 +117,7 @@ class _DownloadsLifecycleGateState extends ConsumerState<DownloadsLifecycleGate>
     final controller = ref.read(downloadQueueControllerProvider.notifier);
     final ocr = ref.read(ocrRunControllerProvider.notifier);
     if (state == AppLifecycleState.resumed) {
+      _background?.back();
       controller.setForeground(true);
       ocr.setForeground(true);
       _onActive(isLaunch: false);
@@ -119,9 +125,9 @@ class _DownloadsLifecycleGateState extends ConsumerState<DownloadsLifecycleGate>
       // `inactive` is Control Centre, a notification or a call banner over the running app: nothing is about to be
       // suspended, and pausing for it stopped the queue on every swipe.
       //
-      // Foreground-only downloads (spec §3): pause before the queue's next
+      // Unless something keeps the app running: pause before the queue's next
       // network call rather than let it race an app that's about to suspend.
-      controller.setForeground(false);
+      if (!(_background?.leave(state) ?? false)) controller.setForeground(false);
       // Same for an in-flight OCR run (spec §4) — it holds between pages
       // rather than being cancelled, so nothing already recognized is lost.
       ocr.setForeground(false);
