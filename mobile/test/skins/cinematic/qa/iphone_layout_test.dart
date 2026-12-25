@@ -130,8 +130,28 @@ void main() {
     ),);
     await t.pump(const Duration(milliseconds: 600));
     expect(t.getRect(find.byKey(const Key('row'))).top, t.getRect(find.byKey(const Key('list'))).top);
-    final scroll = t.widget<SingleChildScrollView>(find.descendant(of: find.byType(CineSheet), matching: find.byType(SingleChildScrollView)).first);
-    expect((scroll.padding! as EdgeInsets).bottom, 24 + 336);
+    final scroll = find.descendant(of: find.byType(CineSheet), matching: find.byType(SingleChildScrollView)).first;
+    expect(t.getRect(scroll).bottom, 956 - 336);
+    expect((t.widget<SingleChildScrollView>(scroll).padding! as EdgeInsets).bottom, 24);
+  });
+
+  testWidgets('sideways, a field low in a sheet scrolls clear of the keyboard', (t) async {
+    inset(t, const EdgeInsets.only(left: 62, right: 62, bottom: 21));
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(956, 440);
+    await t.pumpWidget(MaterialApp(
+      theme: ThemeData(extensions: const [cinematicTokens]),
+      home: const Material(
+        child: CineSheet(kicker: 'K', title: 'T', child: Column(children: [SizedBox(height: 180), TextField(key: Key('low')), SizedBox(height: 60)])),
+      ),
+    ),);
+    await t.pump(const Duration(milliseconds: 600));
+    await t.showKeyboard(find.byKey(const Key('low')));
+    t.view.viewInsets = const FakeViewPadding(bottom: 230);
+    for (var k = 0; k < 6; k++) {
+      await t.pump(const Duration(milliseconds: 200));
+    }
+    expect(t.getRect(find.byKey(const Key('low'))).bottom, lessThanOrEqualTo(440 - 230));
   });
 
   testWidgets('manga: the page field opens above the keyboard', (t) async {
