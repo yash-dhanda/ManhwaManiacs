@@ -6,6 +6,7 @@ import 'package:manhwamaniacs/features/downloads/models/chapter_identity.dart';
 import 'package:manhwamaniacs/features/downloads/models/downloaded_series_group.dart';
 import 'package:manhwamaniacs/features/downloads/models/saved_chapter.dart';
 import 'package:manhwamaniacs/features/downloads/providers/active_download_queue_provider.dart';
+import 'package:manhwamaniacs/features/downloads/providers/background_downloads.dart';
 import 'package:manhwamaniacs/features/downloads/providers/downloaded_series_provider.dart';
 import 'package:manhwamaniacs/features/downloads/providers/storage_settings_provider.dart';
 import 'package:manhwamaniacs/features/downloads/queue/download_queue_controller.dart';
@@ -192,7 +193,7 @@ class _ActivityBlockState extends ConsumerState<ActivityBlock> {
             ),
           ],
           SizedBox(height: c.space3),
-          CineRoleText(kForegroundNote, c.typeCaption, color: c.colorInk60),
+          CineRoleText(ref.watch(downloadsRunInBackgroundProvider) ? kBackgroundNote : kForegroundNote, c.typeCaption, color: c.colorInk60),
         ],
       ),
     );

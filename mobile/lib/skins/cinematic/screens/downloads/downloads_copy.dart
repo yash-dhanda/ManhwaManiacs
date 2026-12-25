@@ -5,6 +5,9 @@ import 'package:manhwamaniacs/features/downloads/queue/download_queue_controller
 const String kForegroundNote =
     'Downloads run while the app is open; leaving pauses them and coming back picks up where they stopped.';
 
+/// [kForegroundNote] where `downloadsRunInBackgroundProvider` is true.
+const String kBackgroundNote = 'Downloads keep going when you leave the app or lock the phone.';
+
 const String kSavedNote =
     'Saved chapters live inside ManhwaManiacs and open from here. For a copy you can open elsewhere, use Save to Files.';
 
