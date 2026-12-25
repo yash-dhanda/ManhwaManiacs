@@ -149,9 +149,10 @@ proven by a dedicated experiment — see [ARCHITECTURE.md](ARCHITECTURE.md)'s
 
 ## Known limitation
 
-**iOS downloads are foreground-only.** Reliable background transfer needs a native background
-`URLSession`, i.e. a new pod and a CI-only Podfile.lock — the exact thing this project's iOS setup
-avoids. Pulling a large series means keeping the app open.
+**iOS downloads go on off screen only while iOS keeps the app alive.** During a run
+`DownloadKeepAlive.swift` plays a silent loop under the `audio` background mode, and the queue pauses
+whenever it reports that it is not running (a phone call, for example). A run must start with the app
+open, and closing the app from the app switcher stops it. Android still pauses in the background.
 
 ## Landmines
 
