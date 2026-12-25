@@ -8,6 +8,7 @@ import 'package:manhwamaniacs/core/error/error_reporter.dart';
 import 'package:manhwamaniacs/core/network/interceptors/app_version_interceptor.dart';
 import 'package:manhwamaniacs/core/platform/app_icon_switcher.dart';
 import 'package:manhwamaniacs/features/downloads/providers/downloads_lifecycle_gate.dart';
+import 'package:manhwamaniacs/features/reader/providers/private_reading_provider.dart';
 import 'package:manhwamaniacs/features/reading_widget/reading_widget_gate.dart';
 import 'package:manhwamaniacs/features/updates/providers/chapter_notices_provider.dart';
 import 'package:manhwamaniacs/shared/providers/core_providers.dart';
@@ -35,7 +36,8 @@ class _SkinAppState extends ConsumerState<SkinApp> {
     });
   }
 
-  String _currentPath() => mounted ? ref.read(skinRouterProvider).routerDelegate.currentConfiguration.uri.path : '';
+  // A private chapter's address does not leave the phone with an error report.
+  String _currentPath() => mounted && !ref.read(privateReadingProvider) ? ref.read(skinRouterProvider).routerDelegate.currentConfiguration.uri.path : '';
 
   Future<bool> _sendErrors(List<Map<String, Object>> errors) async {
     if (!mounted || ref.read(authTokenStoreProvider).token == null) return false;

@@ -43,9 +43,12 @@ double avgWordsPerLine(int wordCount, int lineCount) => lineCount <= 0 ? 1 : wor
 
 /// `mm.novel-pace.u{user}p{profile}` in SharedPreferences: `{samples: [{chapter_key, wpm}]}`.
 class NovelPaceStore {
-  NovelPaceStore(this._prefs, this.key);
+  NovelPaceStore(this._prefs, this.key, {this.privateReading});
   final SharedPreferences _prefs;
   final String key;
+
+  /// True while reading must leave no trace: [recordCompletion] then stores nothing.
+  final bool Function()? privateReading;
 
   static String keyFor(int userId, int profileId) => 'mm.novel-pace.u${userId}p$profileId';
 
@@ -72,7 +75,7 @@ class NovelPaceStore {
     required int timeSpentSeconds,
   }) async {
     final wpm = chapterPaceWpm(wordCount, timeSpentSeconds);
-    if (wpm == null) return paceWpm;
+    if (wpm == null || (privateReading?.call() ?? false)) return paceWpm;
     final next = withSample(samples(), NovelPaceSample(chapterKey, wpm));
     await _prefs.setString(key, jsonEncode({'samples': [for (final s in next) s.toJson()]}));
     return novelPaceWpm(next);

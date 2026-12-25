@@ -32,7 +32,11 @@ class DownloadsStore {
     required this.database,
     required this.blobStore,
     this.matureResolver,
+    this.privateReading,
   });
+
+  /// True while reading must leave no trace: [markRead] and [clearReadStamp] then do nothing.
+  final bool Function()? privateReading;
 
   /// Resolves a series' 18+ stamp from what the device knows (`MatureStamper.resolve`), or null
   /// when nothing does. Rows are stamped with it when they are stored.
@@ -785,6 +789,7 @@ class DownloadsStore {
   /// `read_complete`. A no-op when [id] has no row in this scope (the
   /// chapter was never downloaded, so there is nothing to expire).
   Future<void> markRead(ChapterIdentity id) async {
+    if (privateReading?.call() ?? false) return;
     // Best-effort local bookkeeping, called fire-and-forget from reader
     // completion — a platform-channel hiccup here must never surface as an
     // unhandled error in the reader.
@@ -815,6 +820,7 @@ class DownloadsStore {
   /// Clears `read_at` — call when a downloaded chapter is re-opened, so a
   /// deliberate re-read is never deleted out from under the reader.
   Future<void> clearReadStamp(ChapterIdentity id) async {
+    if (privateReading?.call() ?? false) return;
     // Best-effort local bookkeeping, called fire-and-forget on chapter open
     // (see OpenChapterScope) — must never surface as an unhandled error.
     try {
