@@ -311,7 +311,8 @@ class _RuledPainter extends CustomPainter {
     final p = Paint()
       ..color = color
       ..strokeWidth = 1;
-    for (var y = lineHeight; y <= size.height + 0.5; y += lineHeight) {
+    // Not under the last line: the field's own underline is there.
+    for (var y = lineHeight; y < size.height - lineHeight / 2; y += lineHeight) {
       canvas.drawLine(Offset(0, y - 0.5), Offset(size.width, y - 0.5), p);
     }
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_button.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_text_field.dart';
+import 'package:manhwamaniacs/skins/cinematic/primitives/cine_textarea.dart';
 import 'package:manhwamaniacs/skins/cinematic/tokens.g.dart';
 
 Widget _host(Widget child) => MaterialApp(theme: ThemeData(extensions: const [cinematicTokens]), home: Scaffold(body: Center(child: child)));
@@ -63,5 +64,15 @@ void main() {
     await t.pumpWidget(_host(SizedBox(width: 300, child: CineTextField(label: 'NAME', controller: ctl))));
     await t.enterText(find.byType(TextField), 'lantern');
     expect(ctl.text, 'lantern');
+  });
+
+  testWidgets('a textarea rules every line but the last, which has the underline', (t) async {
+    final ctl = TextEditingController();
+    await t.pumpWidget(_host(SizedBox(width: 300, child: CineTextarea(label: 'NOTE', controller: ctl))));
+    final rules = find.byWidgetPredicate((w) => w is CustomPaint && w.painter.runtimeType.toString() == '_RuledPainter');
+    expect(t.renderObject(rules), paintsExactlyCountTimes(#drawLine, 0));
+    ctl.text = 'one\ntwo\nthree';
+    await t.pump();
+    expect(t.renderObject(rules), paintsExactlyCountTimes(#drawLine, 2));
   });
 }
