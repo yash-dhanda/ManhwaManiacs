@@ -66,24 +66,24 @@ void main() {
   group('the strip cut of a chapter', () {
     test('is the smallest border of its pages, on the sides only', () {
       final c = ChapterSideCrop()
-        ..learn(const PageBorders(0.1, 0.1, 0.12, 0.1))
-        ..learn(const PageBorders(0.08, 0, 0.15, 0));
+        ..learn(1, const PageBorders(0.1, 0.1, 0.12, 0.1))
+        ..learn(2, const PageBorders(0.08, 0, 0.15, 0));
       expect(c.readyFor(20), isFalse);
       expect(c.readyFor(2), isTrue);
       expect(c.rect, const Rect.fromLTRB(0.08, 0, 0.88, 1));
-      c.learn(const PageBorders(0.078, 0, 0.12, 0));
+      c.learn(3, const PageBorders(0.078, 0, 0.12, 0));
       expect(c.readyFor(20), isTrue);
       expect(c.rect.left, 0.08, reason: 'a hair less is the same border');
-      c.learn(PageBorders.none);
+      c.learn(4, PageBorders.none);
       expect(c.rect, kFullPage);
     });
 
     test('an empty page is no evidence, a small bubble near the edge still counts', () {
-      final c = ChapterSideCrop()..learn(const PageBorders(0.98, 0.98, 0.98, 0.98));
+      final c = ChapterSideCrop()..learn(5, const PageBorders(0.98, 0.98, 0.98, 0.98));
       expect(c.rect, kFullPage);
-      c.learn(const PageBorders(0.1, 0, 0.1, 0));
+      c.learn(6, const PageBorders(0.1, 0, 0.1, 0));
       expect(c.rect, const Rect.fromLTRB(0.1, 0, 0.9, 1));
-      c.learn(const PageBorders(0, 0, 0.7, 0));
+      c.learn(7, const PageBorders(0, 0, 0.7, 0));
       expect(c.rect.left, 0);
     });
   });

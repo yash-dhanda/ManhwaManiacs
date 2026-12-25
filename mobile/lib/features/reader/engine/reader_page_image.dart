@@ -111,6 +111,7 @@ class ReaderPageImage extends ConsumerStatefulWidget {
     this.declaredWidth,
     this.declaredHeight,
     this.cacheManager,
+    this.hold = false,
   });
 
   final String imageUrl;
@@ -171,6 +172,9 @@ class ReaderPageImage extends ConsumerStatefulWidget {
   /// Replaces the default image cache manager; tests use it to script download failures.
   @visibleForTesting
   final BaseCacheManager? cacheManager;
+
+  /// Keep showing the loading box: the page's borders are not known yet.
+  final bool hold;
 
   @override
   ConsumerState<ReaderPageImage> createState() => _ReaderPageImageState();
@@ -490,9 +494,11 @@ class _ReaderPageImageState extends ConsumerState<ReaderPageImage> {
     // On-device store first, network second (spec §3) — and the reader does
     // not know or care which it got beyond this one branch.
     final localFile = widget.localFile;
-    final image = localFile != null
-        ? _buildLocalImage(decodeWidth, localFile)
-        : _buildNetworkImage(decodeWidth, headers);
+    final image = widget.hold
+        ? _loadingBox()
+        : localFile != null
+            ? _buildLocalImage(decodeWidth, localFile)
+            : _buildNetworkImage(decodeWidth, headers);
 
     // Seamless (vertical) pages need no clip or shadow — the backdrop-coloured
     // box behind the image absorbs any letterbox bars so joins stay invisible.

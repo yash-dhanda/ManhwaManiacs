@@ -244,6 +244,7 @@ class ReaderPageMetrics {
           leadingInsets: leadingInsets,
         );
 
+  /// [shownWidth] is the share of a page's width left after its side borders are cut; null is all of it.
   factory ReaderPageMetrics.of(
     ReaderPageExtents extents, {
     required ReadingDirection direction,
@@ -253,9 +254,12 @@ class ReaderPageMetrics {
     double zoom = 1,
     Map<int, double> leadingInsets = const {},
     double maxWidth = maxContentWidth,
+    double Function(int index)? shownWidth,
   }) =>
       ReaderPageMetrics(
-        ratios: extents.layoutRatios,
+        ratios: shownWidth == null
+            ? extents.layoutRatios
+            : List<double>.generate(extents.length, (i) => extents.ratioAt(i) * shownWidth(i), growable: false),
         direction: direction,
         fitMode: fitMode,
         viewportWidth: viewportWidth,
