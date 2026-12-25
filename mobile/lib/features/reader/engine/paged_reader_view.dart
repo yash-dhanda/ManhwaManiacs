@@ -12,6 +12,7 @@ import 'package:manhwamaniacs/core/platform/native_bridge.dart';
 import 'package:manhwamaniacs/core/utils/haptics.dart';
 import 'package:manhwamaniacs/features/profiles/providers/profiles_providers.dart';
 import 'package:manhwamaniacs/features/reader/engine/menu_open.dart';
+import 'package:manhwamaniacs/features/reader/engine/page_crop.dart';
 import 'package:manhwamaniacs/features/reader/engine/page_turn.dart';
 import 'package:manhwamaniacs/features/reader/engine/paged_prefetch.dart';
 import 'package:manhwamaniacs/features/reader/engine/paged_zoom.dart';
@@ -112,6 +113,13 @@ class _PagedReaderViewState extends ConsumerState<PagedReaderView> with TickerPr
   late PageController _pc;
   late List<PageView1> _views;
   final Map<int, Size> _learned = {};
+
+  // Page borders (options.cropBorders), by page number.
+  final Map<int, Rect> _crops = {};
+  final Set<int> _askedCrops = {};
+
+  /// On screen when the switch was turned on: visible until their cut lands.
+  final Set<int> _shownWhole = {};
   int _view = 0;
   Offset _pan = Offset.zero;
   Size _stage = Size.zero;
@@ -230,7 +238,15 @@ class _PagedReaderViewState extends ConsumerState<PagedReaderView> with TickerPr
     if (old.chapter.id != widget.chapter.id) {
       _openChapter();
     } else if (old.spec.layout != widget.spec.layout || old.chapter != widget.chapter) {
+      if (old.chapter.pages.length != widget.chapter.pages.length) _forgetCrops();
       _relayout();
+    }
+    if (old.options.cropBorders != widget.options.cropBorders) {
+      _forgetCrops();
+      if (widget.options.cropBorders) {
+        if (_view < _views.length) _shownWhole.addAll(_views[_view]);
+        WidgetsBinding.instance.addPostFrameCallback((_) => _prefetch());
+      }
     }
     _publish();
   }
@@ -242,6 +258,7 @@ class _PagedReaderViewState extends ConsumerState<PagedReaderView> with TickerPr
     _saveTimer?.cancel();
     _flushSave();
     _learned.clear();
+    _forgetCrops();
     _completed.clear();
     _sentinelFired = false;
     _further = null;
@@ -443,30 +460,74 @@ class _PagedReaderViewState extends ConsumerState<PagedReaderView> with TickerPr
     return true;
   }
 
+  // ── Page borders ──────────────────────────────────────────────────────────
+
+  void _forgetCrops() {
+    _crops.clear();
+    _askedCrops.clear();
+    _shownWhole.clear();
+  }
+
+  /// Looks for the borders of [page], drawn with [shown]; one scanned before is known at once.
+  void _wantCrop(ReaderPage page, ImageProvider shown) {
+    final n = page.number, key = pageCropKey(page);
+    if (_crops.containsKey(n)) return;
+    final known = pageBorderScans[key];
+    if (known != null || key.isEmpty) {
+      _crops[n] = known?.rect ?? kFullPage;
+      return;
+    }
+    if (!_askedCrops.add(n)) return;
+    final chapter = _chapter.id;
+    unawaited(pageBorderScans.scan(key, shown).then((b) {
+      if (mounted && chapter == _chapter.id && _askedCrops.contains(n)) setState(() => _crops[n] = b?.rect ?? kFullPage);
+    }),);
+  }
+
+  /// What is shown of [page] in a view of the pages [shown], left to right; null while unknown. Two
+  /// facing pages keep their inner edges and lose the same at the top, the bottom and the outside,
+  /// so a drawing across both stays one drawing.
+  Rect? _cropIn(int page, List<int> shown) {
+    if (!widget.options.cropBorders) return kFullPage;
+    final rects = [for (final n in shown) _crops[n]].nonNulls.toList();
+    if (rects.length < shown.length) return null;
+    if (shown.length == 1) return rects.single;
+    final outside = math.min(rects.first.left, 1 - rects.last.right);
+    final top = rects.map((r) => r.top).reduce(math.min), bottom = rects.map((r) => r.bottom).reduce(math.max);
+    return page == shown.first ? Rect.fromLTRB(outside, top, 1, bottom) : Rect.fromLTRB(0, top, 1 - outside, bottom);
+  }
+
+  ImageProvider _shownProvider(ReaderPage page, double? width) => ResizeImage.resizeIfNeeded(
+        readerDecodeWidth(width, MediaQuery.devicePixelRatioOf(context)),
+        null,
+        page.localFile != null
+            ? FileImage(page.localFile!) as ImageProvider
+            : CachedNetworkImageProvider(page.imageUrl, headers: apiImageHttpHeaders(ref.read(authTokenStoreProvider).token, profileId: ref.read(activeProfileProvider)?.id)),
+      );
+
   final Completer<void> _disposed = Completer<void>();
 
   void _prefetch() {
     if (!mounted) return;
     final from = _view.clamp(0, math.max(0, _views.length - 1)).toInt();
-    final decodeWidth = readerDecodeWidth(_stage.width == 0 ? null : _stage.width, MediaQuery.devicePixelRatioOf(context));
-    final headers = apiImageHttpHeaders(ref.read(authTokenStoreProvider).token, profileId: ref.read(activeProfileProvider)?.id);
     // The visible view and the three after it (cinematic 8.14.7: preload 3 pages ahead).
     for (var v = from; v < math.min(_views.length, from + 4); v++) {
       for (final n in _views[v]) {
         if (n < 1 || n > _chapter.pages.length) continue;
         final page = _chapter.pages[n - 1];
         if (page.localFile == null && page.imageUrl.isEmpty) continue;
-        final provider = ResizeImage.resizeIfNeeded(
-          decodeWidth,
-          null,
-          page.localFile != null ? FileImage(page.localFile!) as ImageProvider : CachedNetworkImageProvider(page.imageUrl, headers: headers),
-        );
+        final provider = _shownProvider(page, _stage.width == 0 ? null : _stage.width);
+        // Pages ahead are cut before they are turned to; the picture is in the cache by then.
+        void scan(void _) {
+          if (mounted && widget.options.cropBorders) _wantCrop(page, provider);
+        }
+
         final unknown = page.width == null && !_learned.containsKey(n);
         if (!unknown) {
           if (page.localFile != null) {
-            precacheImage(provider, context, onError: (_, __) {});
+            unawaited(precacheImage(provider, context, onError: (_, __) {}).then(scan));
           } else {
-            unawaited(warmThroughLimiter(ref.read(sourcesLimiterProvider), pagedPrefetchPriority(v - from), () => precacheImage(provider, context, onError: (_, __) {}), cancel: _disposed.future).catchError((_) {}));
+            unawaited(warmThroughLimiter(ref.read(sourcesLimiterProvider), pagedPrefetchPriority(v - from), () => precacheImage(provider, context, onError: (_, __) {}).then(scan), cancel: _disposed.future).catchError((_) {}));
           }
           continue;
         }
@@ -493,9 +554,9 @@ class _PagedReaderViewState extends ConsumerState<PagedReaderView> with TickerPr
         }
 
         if (page.localFile != null) {
-          unawaited(resolve());
+          unawaited(resolve().then(scan));
         } else {
-          unawaited(warmThroughLimiter(ref.read(sourcesLimiterProvider), pagedPrefetchPriority(v - from), resolve, cancel: _disposed.future).catchError((_) {}));
+          unawaited(warmThroughLimiter(ref.read(sourcesLimiterProvider), pagedPrefetchPriority(v - from), () => resolve().then(scan), cancel: _disposed.future).catchError((_) {}));
         }
       }
     }
@@ -879,9 +940,9 @@ class _PagedReaderViewState extends ConsumerState<PagedReaderView> with TickerPr
 
   // ── Build ─────────────────────────────────────────────────────────────────
 
-  Size _boxFor(ReaderPage p, Size slot) {
+  Size _boxFor(ReaderPage p, Size slot, Rect crop) {
     final learned = _learned[p.number];
-    final ar = p.aspectRatio ?? (learned == null ? null : learned.width / learned.height) ?? (2 / 3);
+    final ar = (p.aspectRatio ?? (learned == null ? null : learned.width / learned.height) ?? (2 / 3)) * crop.width / crop.height;
     double w, h;
     switch (widget.fit) {
       case ReaderPageFit.width:
@@ -901,8 +962,8 @@ class _PagedReaderViewState extends ConsumerState<PagedReaderView> with TickerPr
           h = slot.height;
           w = h * ar;
         } else {
-          w = px.width / dpr;
-          h = px.height / dpr;
+          w = px.width * crop.width / dpr;
+          h = px.height * crop.height / dpr;
         }
         // ponytail: Original is capped to the stage; a page larger than it is contained, not panned sideways.
         final k = math.min(1.0, math.min(slot.width / w, slot.height / h));
@@ -912,9 +973,13 @@ class _PagedReaderViewState extends ConsumerState<PagedReaderView> with TickerPr
     return Size(w, h);
   }
 
-  Widget _page(ReaderPage p, Size slot, int viewIndex) {
-    final box = _boxFor(p, slot);
+  Widget _page(ReaderPage p, Size slot, int viewIndex, List<int> shown) {
     final options = widget.options;
+    // Decoded at the size of the whole page, so the picture is the same one with borders and without.
+    final whole = _boxFor(p, slot, kFullPage);
+    final known = _cropIn(p.number, shown);
+    final crop = known ?? kFullPage;
+    final box = _boxFor(p, slot, crop);
     final heroTag = options.pageHeroTag?.call(_chapter.id, p.number);
     final epoch = options.pageEpoch?.call(_chapter.id, p.number) ?? 0;
     final imageCore = ReaderPageImage(
@@ -930,8 +995,9 @@ class _PagedReaderViewState extends ConsumerState<PagedReaderView> with TickerPr
           : options.pageStateBuilder!(context, p.number, PageStatus.broken, null, retry),
       loadingBuilder: options.pageStateBuilder == null ? null : (context) => options.pageStateBuilder!(context, p.number, PageStatus.placeholder, null, () {}),
       cornerRadius: 0,
-      viewportWidth: box.width,
-      viewportHeight: box.height,
+      viewportWidth: whole.width,
+      viewportHeight: whole.height,
+      hold: known == null && !_shownWhole.contains(p.number),
       priority: (viewIndex - _view).abs() <= 1,
       declaredWidth: p.width,
       declaredHeight: p.height,
@@ -939,17 +1005,15 @@ class _PagedReaderViewState extends ConsumerState<PagedReaderView> with TickerPr
     );
     final Widget image = heroTag == null ? imageCore : Hero(tag: heroTag, child: imageCore);
     final overlay = options.pageOverlayBuilder;
-    Widget child = SizedBox(width: box.width, height: box.height, child: image);
+    Widget child = image;
     if (overlay != null) {
-      child = SizedBox(
-        width: box.width,
-        height: box.height,
-        child: Stack(children: [
-          Positioned.fill(child: image),
-          Positioned.fill(child: overlay(context, p.number, _chapter.id, box)),
-        ],),
-      );
+      child = Stack(children: [
+        Positioned.fill(child: image),
+        Positioned.fill(child: overlay(context, p.number, _chapter.id, Size(box.width / crop.width, box.height / crop.height))),
+      ],);
     }
+    if (options.cropBorders) child = PageCropBox(crop: crop, child: child);
+    child = SizedBox(width: box.width, height: box.height, child: child);
     if (options.pageSemantics != null) child = options.pageSemantics!(context, _chapter, p.number, child);
     // Fit width on a tall page overflows the stage: the page scrolls vertically inside its slot.
     if (box.height > slot.height + 0.5) {
@@ -983,6 +1047,11 @@ class _PagedReaderViewState extends ConsumerState<PagedReaderView> with TickerPr
     final slotW = (avail.width - style.gutter * (n - 1)) / n;
     final order = spreadDisplayOrder(view, rtl: _rtl);
     final pages = [for (final number in order) _chapter.pages[number - 1]];
+    if (widget.options.cropBorders) {
+      for (final p in pages) {
+        _wantCrop(p, _shownProvider(p, _boxFor(p, Size(slotW, avail.height), kFullPage).width));
+      }
+    }
     final children = <Widget>[];
     for (var i = 0; i < pages.length; i++) {
       if (i > 0) {
@@ -992,7 +1061,7 @@ class _PagedReaderViewState extends ConsumerState<PagedReaderView> with TickerPr
           child: Center(child: SizedBox(width: 1, height: avail.height, child: ColoredBox(color: style.centreLine))),
         ),);
       }
-      children.add(_page(pages[i], Size(slotW, avail.height), index));
+      children.add(_page(pages[i], Size(slotW, avail.height), index, order));
     }
     Widget row = Padding(
       padding: EdgeInsets.all(inset),
