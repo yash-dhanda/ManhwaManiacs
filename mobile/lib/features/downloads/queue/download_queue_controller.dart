@@ -3,7 +3,7 @@ import 'dart:convert' show jsonEncode, utf8;
 
 import 'package:dio/dio.dart' show DioException;
 import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, visibleForTesting;
+    show ValueListenable, ValueNotifier, defaultTargetPlatform, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:manhwamaniacs/core/error/app_error.dart';
 import 'package:manhwamaniacs/core/network/interceptors/busy_retry_interceptor.dart' show withoutAutoRetry;
@@ -41,9 +41,9 @@ enum DownloadQueuePauseReason {
   /// No active `(user, profile)` session — nothing to download into.
   noScope,
 
-  /// Sideloaded iOS (and this app generally) has no dependable background
-  /// execution — see `docs/OFFLINE_READING.md` "Known limitation". The queue
-  /// resumes automatically the moment the app is foregrounded again.
+  /// The app is off screen and nothing keeps it running (on an iPhone
+  /// `BackgroundDownloads` does while it can). The queue resumes automatically
+  /// the moment the app is foregrounded again.
   backgrounded,
 
   /// The ~1.5 GB free-space floor — independent of the user's cap, always
@@ -242,7 +242,7 @@ enum _ChapterOutcome {
   held,
 }
 
-/// The foreground-only download queue engine (spec §3): fetch manifest,
+/// The download queue engine (spec §3): fetch manifest,
 /// fetch pages at concurrency [kPageFetchConcurrency], write blobs, resume by
 /// skipping pages already on disk, bounded retry, and hard-stop at the
 /// free-space floor / storage cap without ever dropping a queued chapter or
@@ -274,7 +274,12 @@ enum _ChapterOutcome {
 class DownloadQueueController extends Notifier<DownloadQueueState> {
   bool _foreground = true;
   bool _userPaused = false;
-  bool _loopRunning = false;
+  final _working = ValueNotifier(false);
+  bool get _loopRunning => _working.value;
+
+  /// True from the moment a pass starts until it ends, the time spent asking for page lists and waiting out a retry included
+  /// ([DownloadQueueState.isDownloading] is about pages in flight only).
+  ValueListenable<bool> get working => _working;
   bool _kickPending = false;
   Future<void>? _activeRun;
 
@@ -746,7 +751,7 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
       _kickPending = true;
       return _activeRun ?? Future<void>.value();
     }
-    _loopRunning = true;
+    _working.value = true;
     final run = () async {
       try {
         do {
@@ -757,7 +762,7 @@ class DownloadQueueController extends Notifier<DownloadQueueState> {
         // A pass that ran into its owner going away (disposed, or the store closed underneath it) just ends.
         if (!_disposed && !_isClosedStoreError(e)) rethrow;
       } finally {
-        _loopRunning = false;
+        _working.value = false;
       }
     }();
     _activeRun = run;
