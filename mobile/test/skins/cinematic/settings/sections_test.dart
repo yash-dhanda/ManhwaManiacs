@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manhwamaniacs/core/error/app_error.dart';
 import 'package:manhwamaniacs/core/utils/result.dart';
+import 'package:manhwamaniacs/features/downloads/providers/mature_gate_provider.dart';
+import 'package:manhwamaniacs/features/reading_widget/reading_widget.dart';
 import 'package:manhwamaniacs/features/updates/models/update_settings.dart';
 import 'package:manhwamaniacs/features/updates/repositories/updates_repository.dart';
 import 'package:manhwamaniacs/shared/providers/repository_providers.dart';
@@ -221,6 +223,20 @@ void main() {
       expect(find.byType(MatureGateSwitch), findsOneWidget);
       expect(find.text('Show mature content (18+)'), findsWidgets);
       expect(find.text('Manage pinned sources'), findsOneWidget);
+    });
+
+    testWidgets('Show 18+ series in the widget: only with a widget and an open 18+ gate, off until turned on', (tester) async {
+      const label = 'Show 18+ series in the widget';
+      for (final (widget, gate) in [(false, true), (true, false)]) {
+        await pumpSettings(tester, path: '/settings/content', more: [readingWidgetAvailableProvider.overrideWith((ref) async => widget), matureGateOpenProvider.overrideWithValue(gate)]);
+        expect(find.text(label), findsNothing);
+        await tester.pumpWidget(const SizedBox());
+      }
+      final c = await pumpSettings(tester, path: '/settings/content', more: [readingWidgetAvailableProvider.overrideWith((ref) async => true), matureGateOpenProvider.overrideWithValue(true)]);
+      expect(c.read(readingWidgetMatureProvider), isFalse);
+      await tapFinder(tester, switchOf(label));
+      expect(c.read(readingWidgetMatureProvider), isTrue);
+      expect(c.read(sharedPrefsProvider).getBool('mm.widget.mature.u1p1'), isTrue);
     });
 
     testWidgets('Feel it needs haptics; Play a sample needs UI sounds and plays the set cue', (tester) async {

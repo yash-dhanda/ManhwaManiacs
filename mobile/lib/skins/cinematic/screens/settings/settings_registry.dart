@@ -25,7 +25,7 @@ import 'package:manhwamaniacs/skins/cinematic/screens/settings/sections/server_s
 import 'package:manhwamaniacs/skins/cinematic/screens/settings/sections/storage_section.dart';
 
 /// Where a row exists (a row that is not rendered must not be searchable).
-enum RowGate { always, android, admin, novels, tablet, mature }
+enum RowGate { always, android, admin, novels, tablet, mature, widget }
 
 class SettingsRowSpec {
   const SettingsRowSpec(this.id, this.label, {this.keywords = const [], this.gate = RowGate.always});
@@ -161,6 +161,7 @@ final List<SettingsSectionDef> allSettingsSections = [
   ]),
   SettingsSectionDef('content', 'Content', (_) => const ContentSection(), const [
     SettingsRowSpec('mature', 'Show mature content (18+)', keywords: ['adult', 'nsfw', 'certificate']),
+    SettingsRowSpec('widget-mature', 'Show 18+ series in the widget', keywords: ['home screen', 'continue reading', 'adult'], gate: RowGate.widget),
     SettingsRowSpec('pinned-sources', 'Manage pinned sources', keywords: ['sources']),
   ], perProfile: true,),
   SettingsSectionDef('circle', 'Circle & privacy', (_) => const CircleSection(), const [
@@ -216,11 +217,14 @@ SettingsSectionDef? settingsSectionOf(String slug) => allSettingsSections.where(
 
 /// What decides which sections and rows exist.
 class SettingsEnv {
-  const SettingsEnv({required this.admin, required this.novels, required this.clientDownloads, required this.tablet, required this.android, this.mature = false});
+  const SettingsEnv({required this.admin, required this.novels, required this.clientDownloads, required this.tablet, required this.android, this.mature = false, this.widget = false});
   final bool admin, novels, clientDownloads, tablet, android;
 
   /// This profile's 18+ gate is open (the Circle's `Include 18+ titles` row).
   final bool mature;
+
+  /// This device has a home screen widget the app can fill.
+  final bool widget;
 
   bool allows(RowGate g) => switch (g) {
         RowGate.always => true,
@@ -229,6 +233,7 @@ class SettingsEnv {
         RowGate.novels => novels,
         RowGate.tablet => tablet,
         RowGate.mature => mature,
+        RowGate.widget => widget && mature,
       };
 }
 
