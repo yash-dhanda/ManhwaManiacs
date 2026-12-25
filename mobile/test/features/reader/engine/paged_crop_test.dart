@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manhwamaniacs/features/reader/engine/page_crop.dart';
-import 'package:manhwamaniacs/features/reader/engine/page_turn.dart';
 import 'package:manhwamaniacs/features/reader/engine/paged_reader_view.dart';
 import 'package:manhwamaniacs/features/reader/engine/reader_engine.dart';
 import 'package:manhwamaniacs/features/reader/engine/reader_engine_options.dart';
@@ -65,7 +64,7 @@ Future<(ReaderEngine, ValueNotifier<bool>)> _pump(WidgetTester tester, String id
   return (engine, on);
 }
 
-void _turn(ReaderEngine e, int page) => e.turnTo(page, kind: PageTurn.cut, slideDuration: Duration.zero, slideCurve: Curves.linear, fadeDuration: Duration.zero);
+void _turn(ReaderEngine e, int page) => e.turnTo(page, slideDuration: Duration.zero, slideCurve: Curves.linear, fadeDuration: Duration.zero);
 
 void _know(String id, Map<int, PageBorders> pages) => pages.forEach((n, b) => pageBorderScans['http://example.test/$id/$n'] = b);
 

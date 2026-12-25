@@ -72,6 +72,8 @@ class ReadingMangaSection extends ConsumerWidget {
       stepperRow('zoom', 'Zoom', d.zoom, (v) => n.setSeriesDefaults(d.copyWith(zoom: v)), min: 50, max: 300, step: 10, unit: '%'),
       quietAction('Reset zoom', d.zoom == 100 ? null : () => n.setSeriesDefaults(d.copyWith(zoom: 100))),
       const SettingsKicker('THE PAGE'),
+      switchRow('crop-borders', 'Crop page borders', r.cropBorders, (v) => n.put({'cropBorders': v}),
+          description: '$profile. Cuts plain white or black borders off pages.',),
       if (!tablet)
         segmentedRow('side-margin', 'Side margin', const ['0', '5', '10', '15', '20', '25'], [0, 5, 10, 15, 20, 25].indexOf(r.sideMargin),
             (i) => n.put({'sideMargin': i * 5}),

@@ -76,6 +76,9 @@ class ReaderCamera extends ChangeNotifier {
   /// Width / height of a page (0.7 when unknown).
   double Function(int page) pageAspect = (_) => 0.7;
 
+  /// The part of a page left after its borders are cut, in page fractions (all of it by default).
+  Rect Function(int page) pageCrop = (_) => const Rect.fromLTRB(0, 0, 1, 1);
+
   bool active = false;
   int page = 1;
   CameraPose pose = CameraPose.identity;
@@ -84,13 +87,16 @@ class ReaderCamera extends ChangeNotifier {
   /// The rect the camera is fitted on, or null when showing a whole page.
   CameraTarget? get cameraRect => target;
 
-  /// The page laid out at pose identity: contained in the viewport, centred.
+  /// The page laid out at pose identity: contained in the viewport, centred. With borders cut it is
+  /// what is left that is contained, and the whole page reaches past it.
   Rect pageRectPx(int p) {
-    final ar = pageAspect(p);
+    final crop = pageCrop(p);
+    final ar = pageAspect(p) * crop.width / crop.height;
     final vr = viewport.width / (viewport.height == 0 ? 1 : viewport.height);
     final w = ar >= vr ? viewport.width : viewport.height * ar;
     final h = ar >= vr ? viewport.width / ar : viewport.height;
-    return Rect.fromLTWH((viewport.width - w) / 2, (viewport.height - h) / 2, w, h);
+    final pw = w / crop.width, ph = h / crop.height;
+    return Rect.fromLTWH((viewport.width - w) / 2 - crop.left * pw, (viewport.height - h) / 2 - crop.top * ph, pw, ph);
   }
 
   /// Viewport px of a point given in page fractions of [p], current pose applied.

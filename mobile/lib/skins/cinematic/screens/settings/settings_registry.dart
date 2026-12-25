@@ -109,6 +109,7 @@ final List<SettingsSectionDef> allSettingsSections = [
     SettingsRowSpec('direction', 'Direction', keywords: ['left to right', 'right to left', 'webtoon']),
     SettingsRowSpec('fit', 'Fit', keywords: ['width', 'height', 'original']),
     SettingsRowSpec('zoom', 'Zoom'),
+    SettingsRowSpec('crop-borders', 'Crop page borders', keywords: ['margins', 'white', 'black', 'trim']),
     SettingsRowSpec('side-margin', 'Side margin'),
     SettingsRowSpec('strip-width', 'Strip width', keywords: ['tablet'], gate: RowGate.tablet),
     SettingsRowSpec('gap', 'Gap between pages'),
