@@ -235,6 +235,8 @@ def test_scheduler_tick_skips_sweep_when_disabled(monkeypatch):
         "trigger_check",
         lambda *, trigger, tracker_ids=None: triggered.append(trigger) or True,
     )
+    # The re-probe contacts real sources; it has its own tests.
+    monkeypatch.setattr(manager, "_maybe_reprobe_sources", lambda: None)
 
     db = SessionLocal()
     try:
