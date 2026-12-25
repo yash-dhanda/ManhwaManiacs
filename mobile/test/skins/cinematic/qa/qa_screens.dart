@@ -65,7 +65,7 @@ final List<QaScreen> kQaScreens = [
   QaScreen(ScreenId.tonight, Routes.tonight()),
   QaScreen(ScreenId.library, Routes.library()),
   QaScreen(ScreenId.updates, Routes.updates()),
-  QaScreen(ScreenId.collections, Routes.collections()),
+  QaScreen(ScreenId.collections, Routes.collections(), more: qaCollectionOverrides),
   QaScreen(ScreenId.collection, Routes.collection(1), more: qaCollectionOverrides),
   QaScreen(ScreenId.history, Routes.history()),
   QaScreen(ScreenId.bookmarks, Routes.bookmarks()),
