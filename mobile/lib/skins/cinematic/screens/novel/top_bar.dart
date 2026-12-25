@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:manhwamaniacs/skins/cinematic/icons/icon_roles.g.dart';
+import 'package:manhwamaniacs/skins/cinematic/parts/private_mark.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_badge.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_icon_button.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_tooltip.dart';
@@ -50,6 +51,7 @@ class NovelTopBar extends StatelessWidget {
     required this.onBack,
     required this.actions,
     this.offline = false,
+    this.private = false,
     this.savedCopyAgo,
     this.titleTrailing,
   });
@@ -63,6 +65,9 @@ class NovelTopBar extends StatelessWidget {
 
   /// Reading a saved copy: the `wifi-slash` mark.
   final bool offline;
+
+  /// Private reading is on: the `PRIVATE` mark.
+  final bool private;
 
   /// `cache.stale`: `3 H` for the `SAVED COPY · 3 H` micro badge; null when the text is fresh.
   final String? savedCopyAgo;
@@ -83,6 +88,11 @@ class NovelTopBar extends StatelessWidget {
             flex: 2,
             child: CineRoleText(runningTitle, c.typeNav, color: stock.muted, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
+          if (private)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: PrivateMark(ground: stock.page, ink: stock.ink),
+            ),
           if (titleTrailing != null) titleTrailing!,
           if (offline)
             const Padding(

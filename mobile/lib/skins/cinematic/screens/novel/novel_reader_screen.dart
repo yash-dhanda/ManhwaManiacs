@@ -36,6 +36,7 @@ import 'package:manhwamaniacs/features/reader/engine/auto_scroll_model.dart' sho
 import 'package:manhwamaniacs/features/reader/engine/menu_open.dart';
 import 'package:manhwamaniacs/features/reader/engine/reader_chrome_idle.dart';
 import 'package:manhwamaniacs/features/reader/engine/tap_classifier.dart';
+import 'package:manhwamaniacs/features/reader/providers/private_reading_provider.dart';
 import 'package:manhwamaniacs/features/reader/providers/reader_profile_settings.dart';
 import 'package:manhwamaniacs/features/reader/utils/reader_wakelock.dart';
 import 'package:manhwamaniacs/features/settings/providers/a11y_prefs_provider.dart';
@@ -1477,6 +1478,7 @@ class _CineNovelReaderState extends ConsumerState<CineNovelReader> with TickerPr
               runningTitle: title,
               onBack: _leave,
               offline: chapter.isOffline,
+              private: ref.watch(privateReadingProvider),
               savedCopyAgo: chapter.cacheStale ? cacheAge : null,
               titleTrailing: _houseLabel() == null ? null : HouseSoundWaveform(label: _houseLabel()!, onTap: () => unawaited(_typeSheet(toAmbient: true))),
               actions: novelTopActions(

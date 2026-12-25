@@ -6,6 +6,7 @@ import 'package:manhwamaniacs/skins/cinematic/focus_ring.dart';
 import 'package:manhwamaniacs/skins/cinematic/hit.dart';
 import 'package:manhwamaniacs/skins/cinematic/icons/cine_icon.dart';
 import 'package:manhwamaniacs/skins/cinematic/icons/icon_roles.g.dart';
+import 'package:manhwamaniacs/skins/cinematic/parts/private_mark.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_icon_button.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/glyphs.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/reader/reader_glyphs.dart';
@@ -31,6 +32,7 @@ class ReaderRunningHead extends StatelessWidget {
     this.trailing = const [],
     this.loading = false,
     this.offlineEdition = false,
+    this.private = false,
     this.houseSoundLabel,
     this.onOpenHouseSound,
   });
@@ -42,6 +44,9 @@ class ReaderRunningHead extends StatelessWidget {
   final VoidCallback onBack, onOpenSeries, onOpenContents;
   final List<Widget> trailing;
   final bool loading, offlineEdition;
+
+  /// Private reading is on: the `PRIVATE` mark.
+  final bool private;
 
   /// `Rain on glass` while a house-sound loop plays: the `waveform` shows in the title group.
   final String? houseSoundLabel;
@@ -67,7 +72,7 @@ class ReaderRunningHead extends StatelessWidget {
               children: [
                 CineIconButton(label: 'Back to the series', role: CineIconRole.back, onPressed: onBack),
                 const SizedBox(width: 8),
-                Expanded(child: _Title(seriesTitle: seriesTitle, folio: folio, loading: loading, offline: offlineEdition, onOpenSeries: onOpenSeries, onOpenContents: onOpenContents, houseSoundLabel: houseSoundLabel, onOpenHouseSound: onOpenHouseSound)),
+                Expanded(child: _Title(seriesTitle: seriesTitle, folio: folio, loading: loading, offline: offlineEdition, private: private, onOpenSeries: onOpenSeries, onOpenContents: onOpenContents, houseSoundLabel: houseSoundLabel, onOpenHouseSound: onOpenHouseSound)),
                 for (final t in trailing) ...[const SizedBox(width: 8), t],
               ],
             ),
@@ -84,6 +89,7 @@ class _Title extends StatelessWidget {
     required this.folio,
     required this.loading,
     required this.offline,
+    required this.private,
     required this.onOpenSeries,
     required this.onOpenContents,
     this.houseSoundLabel,
@@ -91,7 +97,7 @@ class _Title extends StatelessWidget {
   });
 
   final String seriesTitle, folio;
-  final bool loading, offline;
+  final bool loading, offline, private;
   final VoidCallback onOpenSeries, onOpenContents;
   final String? houseSoundLabel;
   final VoidCallback? onOpenHouseSound;
@@ -105,9 +111,10 @@ class _Title extends StatelessWidget {
       builder: (context, box) {
         // A narrow title group (four trailing buttons on a phone) drops the series name: every
         // target keeps its 44 / 48 hit area, so the folio is what stays.
-        final roomForSeries = box.maxWidth >= hit * 2 + 16 + (houseSoundLabel != null ? hit : 0);
+        final fixed = 16 + (houseSoundLabel != null ? hit : 0) + (private ? kPrivateMarkWidth : 0);
+        final roomForSeries = box.maxWidth >= hit * 2 + fixed;
         // The folio keeps its own width, up to three quarters; the series name takes all the rest.
-        final folioMax = math.max(hit, (box.maxWidth - 16 - (houseSoundLabel != null ? hit : 0)) * 0.75);
+        final folioMax = math.max(hit, (box.maxWidth - fixed) * 0.75);
         return _row(context, c, hit, folioText, showSeries: roomForSeries, folioMax: folioMax);
       },
     );
@@ -149,6 +156,11 @@ class _Title extends StatelessWidget {
             child: _FolioButton(folioText: folioText, folio: folio, onOpenContents: onOpenContents),
           ),
         if (houseSoundLabel != null && onOpenHouseSound != null) HouseSoundWaveform(label: houseSoundLabel!, onTap: onOpenHouseSound!),
+        if (private)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 8),
+            child: PrivateMark(ground: const Color(0xFF000000), ink: c.colorSpot),
+          ),
         if (offline) ...[
           const SizedBox(width: 8),
           // Scales down on a narrow head rather than overflowing beside the trailing buttons.
