@@ -139,6 +139,22 @@ class Changelog(BaseModel):
 # consume the exact same source of truth.
 _RELEASE_NOTES: list[ChangelogEntry] = [
     ChangelogEntry(
+        version="1.1.0",
+        build=65,
+        date="December 2026",
+        highlights=[
+            "iPhone: downloads keep going when you leave the app or lock the phone, with progress on the lock screen and in the Dynamic Island",
+            "iPhone: notifications for new chapters. Turn them on in Settings, Notifications. iOS decides when the app may look, so some arrive hours late",
+            "iPhone: a Continue reading widget for the home screen and the lock screen",
+            "iPhone: lock the app with Face ID, Touch ID or your passcode, in Settings, Profile & account",
+            "Private reading: while it is on, nothing you read is saved. The switch is in Settings, Profile & account, and on the Index",
+            "Crop page borders: plain white or black margins are cut off manga pages. The switch is in the reader's setup and in Settings, Reading: manga",
+            "Import your library from a Mihon or Tachiyomi backup, with the chapters you have read, in Settings, Profile & account",
+            "18+ titles stay off the lock screen, and out of the widget unless you allow them",
+            "Fixes: sheets no longer hide what you type behind the keyboard, a Library search stays visible when you turn the phone, and the storage bar says what its grey part is",
+        ],
+    ),
+    ChangelogEntry(
         version="1.0.6",
         build=64,
         date="December 2026",
