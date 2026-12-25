@@ -75,22 +75,22 @@ double _side(Uint8List px, {required int start, required int line, required int 
 // shortcut: a later page with a narrower border narrows the cut from there on, upgrade by scanning whole chapters at download time.
 class ChapterSideCrop {
   double _left = _largestCut, _right = _largestCut;
-  int _pages = 0;
+  final Set<int> _pages = {};
 
   /// Stop waiting for more pages (the opening ones are slow to load).
   bool settled = false;
 
-  void learn(PageBorders b) {
+  void learn(int page, PageBorders b) {
     // Within half the safety margin counts as the same border.
     if (b.left < _left - _safety / 2) _left = b.left;
     if (b.right < _right - _safety / 2) _right = b.right;
-    if (!b.narrow) _pages++;
+    if (!b.narrow) _pages.add(page);
   }
 
-  bool readyFor(int chapterPages) => settled || _pages >= math.min(3, chapterPages);
+  bool readyFor(int chapterPages) => settled || _pages.length >= math.min(3, chapterPages);
 
   /// What a page shows once its own borders were learned.
-  Rect get rect => _pages == 0 ? kFullPage : Rect.fromLTRB(_left, 0, 1 - _right, 1);
+  Rect get rect => _pages.isEmpty ? kFullPage : Rect.fromLTRB(_left, 0, 1 - _right, 1);
 }
 
 String pageCropKey(ReaderPage p) => p.localFile?.path ?? p.imageUrl;

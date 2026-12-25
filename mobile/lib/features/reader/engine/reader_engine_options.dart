@@ -93,6 +93,7 @@ class ReaderEngineOptions {
   const ReaderEngineOptions({
     this.ground,
     this.gapPx = 0,
+    this.cropBorders = false,
     this.columnWidth,
     this.sideMarginPct = 0,
     this.colourFilter,
@@ -132,6 +133,9 @@ class ReaderEngineOptions {
 
   /// 0 or 8 px of ground between pages.
   final double gapPx;
+
+  /// Cut plain white or black borders off the pages.
+  final bool cropBorders;
 
   /// The widest the strip column gets, in logical px (tablets); null is the screen.
   final double? columnWidth;
