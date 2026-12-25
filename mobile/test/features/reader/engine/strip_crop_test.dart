@@ -189,7 +189,7 @@ void main() {
     });
     imageCache.clear();
     final r = await _pump(tester, id: 'real', crop: true, folder: dir.path);
-    final held = find.byWidgetPredicate((w) => w is ReaderPageImage && w.hold);
+    final held = find.byWidgetPredicate((w) => w is ReaderPageImage && w.hold, skipOffstage: false);
     // Each scan crosses real time a few times, one after the other.
     for (var i = 0; i < 100 && held.evaluate().isNotEmpty; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
