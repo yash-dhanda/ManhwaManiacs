@@ -5,6 +5,7 @@ import 'package:manhwamaniacs/features/auth/providers/sessions_provider.dart';
 import 'package:manhwamaniacs/features/settings/providers/backup_provider.dart';
 import 'package:manhwamaniacs/features/settings/utils/settings_search.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/settings/pages/backup_page.dart';
+import 'package:manhwamaniacs/skins/cinematic/screens/settings/pages/import_page.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/settings/pages/members_page.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/settings/pages/security_page.dart';
 import 'package:manhwamaniacs/skins/cinematic/screens/settings/sections/about_section.dart';
@@ -56,6 +57,7 @@ class SettingsPageDef {
 
 final List<SettingsPageDef> settingsPages = [
   SettingsPageDef('security', 'Password & security', 'profile', (_) => const SecurityPage()),
+  SettingsPageDef('import', 'Import library', 'profile', (_) => const ImportPage()),
   SettingsPageDef('members', 'Members', 'admin', (_) => const MembersPage(), adminOnly: true),
   SettingsPageDef('backup', 'Backup & restore', 'admin', (_) => const BackupPage(), adminOnly: true),
 ];
@@ -87,6 +89,7 @@ final List<SettingsSectionDef> allSettingsSections = [
     SettingsRowSpec('switch-profile', 'Switch profile', keywords: ['persona', 'who is reading']),
     SettingsRowSpec('manage-profiles', 'Manage profiles', keywords: ['avatar', 'mood', 'edit profile']),
     SettingsRowSpec('history', 'Reading history', keywords: ['recently read']),
+    SettingsRowSpec('import', 'Import from Mihon or Tachiyomi', keywords: ['tachibk', 'backup', 'restore', 'migrate', 'library']),
     SettingsRowSpec('status', 'System status', keywords: ['server health'], gate: RowGate.admin),
     SettingsRowSpec('security', 'Password & security', keywords: ['change password', 'sessions', 'devices', 'sign out everywhere']),
     SettingsRowSpec('members', 'Members', keywords: ['accounts', 'users'], gate: RowGate.admin),
