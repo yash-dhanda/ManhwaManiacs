@@ -111,7 +111,7 @@ class _Title extends StatelessWidget {
       builder: (context, box) {
         // A narrow title group (four trailing buttons on a phone) drops the series name: every
         // target keeps its 44 / 48 hit area, so the folio is what stays.
-        final fixed = 16 + (houseSoundLabel != null ? hit : 0) + (private ? kPrivateMarkWidth : 0);
+        final fixed = MediaQuery.textScalerOf(context).scale(16) + (houseSoundLabel != null ? hit : 0) + (private ? kPrivateMarkWidth : 0);
         final roomForSeries = box.maxWidth >= hit * 2 + fixed;
         // The folio keeps its own width, up to three quarters; the series name takes all the rest.
         final folioMax = math.max(hit, (box.maxWidth - fixed) * 0.75);
