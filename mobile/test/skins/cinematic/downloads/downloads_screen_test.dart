@@ -1,6 +1,8 @@
 // ignore_for_file: directives_ordering
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:manhwamaniacs/features/downloads/providers/background_downloads.dart';
+import 'package:manhwamaniacs/features/downloads/services/download_keep_alive.dart';
 import 'package:manhwamaniacs/features/downloads/models/download_chapter_state.dart';
 import 'package:manhwamaniacs/features/downloads/models/saved_chapter.dart';
 import 'package:manhwamaniacs/features/downloads/queue/download_queue_controller.dart';
@@ -231,6 +233,28 @@ void main() {
         await tester.scrollUntilVisible(find.text(s), 200, scrollable: find.byType(Scrollable).last);
         expect(find.text(s), findsOneWidget, reason: s);
       }
+      expect(find.text('Keep downloading in the background'), findsNothing, reason: 'only an iPhone can');
     });
+
+    for (final size in const [Size(440, 956), Size(956, 440)]) {
+      testWidgets('on an iPhone the background switch is there and on (${size.width.toInt()} wide)', (tester) async {
+        final r = await pumpDownloads(
+          tester,
+          tab: 'storage',
+          platform: TargetPlatform.iOS,
+          size: size,
+          rig: Rig(extra: [downloadKeepAliveProvider.overrideWithValue(DownloadKeepAlive())]),
+        );
+        final row = find.text('Keep downloading in the background');
+        await tester.scrollUntilVisible(row, 200, scrollable: find.byType(Scrollable).last);
+        await Scrollable.ensureVisible(tester.element(row), alignment: 0.5);
+        await settle(tester);
+        expect(r.container.read(downloadsRunInBackgroundProvider), isTrue);
+        await tester.tap(row);
+        await settle(tester);
+        expect(r.container.read(downloadsRunInBackgroundProvider), isFalse);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }

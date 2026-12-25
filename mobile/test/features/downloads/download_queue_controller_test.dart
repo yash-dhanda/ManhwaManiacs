@@ -606,6 +606,22 @@ void main() {
     expect(fetchCount, 2);
   });
 
+  test('the queue counts as working from the download tap, before any page is in flight, to the last chapter', () async {
+    final container = buildContainer(
+      readerRepository: _ScriptedReaderRepository(() async => Ok(_manifestWithPages(2))),
+      pageFetcher: _ScriptedPageFetcher((url) async => [1]),
+    );
+    final controller = container.read(downloadQueueControllerProvider.notifier);
+    final seen = <bool>[];
+    controller.working.addListener(() => seen.add(controller.working.value));
+
+    await controller.enqueueChapter(id: _id);
+    expect(controller.working.value, isTrue);
+    expect(container.read(downloadQueueControllerProvider).isDownloading, isFalse);
+    await controller.debugWaitUntilIdle();
+    expect(seen, [true, false]);
+  });
+
   test('cancelling a queued chapter removes its row and frees its bytes',
       () async {
     final store = harness.storeFor('u1p1');
