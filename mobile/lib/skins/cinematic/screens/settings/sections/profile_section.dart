@@ -74,6 +74,8 @@ class ProfileSection extends ConsumerWidget {
       ),
       SizedBox(height: c.space3),
       SettingsLinkRow(id: 'history', label: 'Reading history', onTap: () => context.go(Routes.history())),
+      // Not in the contract's SettingsSection, which the web client shares and has no such page.
+      SettingsLinkRow(id: 'import', label: 'Import from Mihon or Tachiyomi', onTap: () => unawaited(context.push<void>('${Routes.settings()}/import'))),
       if (admin) SettingsLinkRow(id: 'status', label: 'System status', onTap: () => unawaited(context.push<void>(Routes.status()))),
       const SettingsKicker('THE ACCOUNT'),
       if (user != null) ...[
