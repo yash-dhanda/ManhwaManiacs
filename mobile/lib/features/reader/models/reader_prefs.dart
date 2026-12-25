@@ -53,6 +53,7 @@ class ReaderPrefs {
     this.soundscape,
     this.sideMarginPct = 0,
     this.gap = false,
+    this.cropBorders = false,
     this.pageTurn = 'cut',
     this.brightness = 0,
     this.warmthPct = 0,
@@ -84,6 +85,7 @@ class ReaderPrefs {
   final SeriesSoundscape? soundscape;
   final int sideMarginPct;
   final bool gap;
+  final bool cropBorders;
   final String pageTurn;
 
   /// -75..0.
@@ -124,6 +126,7 @@ class ReaderPrefs {
       soundscape: SeriesSoundscape.of(series?.child('soundscape')),
       sideMarginPct: profile.sideMargin,
       gap: profile.gap,
+      cropBorders: profile.cropBorders,
       pageTurn: profile.pageTurn,
       brightness: profile.brightness,
       warmthPct: profile.warmth,

@@ -1065,6 +1065,7 @@ class _CineMangaReaderState extends ConsumerState<CineMangaReader> with WidgetsB
     final options = ReaderEngineOptions(
       ground: ground,
       gapPx: prefs.gap ? 8 : 0,
+      cropBorders: prefs.cropBorders,
       columnWidth: landscape ? size.width * 0.7 : (tablet ? (userStrip ?? 720).toDouble().clamp(480, 860) : null),
       sideMarginPct: tablet || landscape ? 0 : prefs.sideMarginPct,
       colourFilter: switch (prefs.colour) {
@@ -1114,6 +1115,7 @@ class _CineMangaReaderState extends ConsumerState<CineMangaReader> with WidgetsB
         engine: _engine,
         chapter: chapter,
         rtl: prefs.rtl,
+        cropBorders: prefs.cropBorders,
         ground: ground,
         chromeBuilder: chrome,
         initialPage: _carryPage ?? body.initialPage,
