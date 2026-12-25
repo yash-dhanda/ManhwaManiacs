@@ -4,6 +4,7 @@ import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:manhwamaniacs/app/app_lock_gate.dart';
 import 'package:manhwamaniacs/app/app_restart.dart';
 import 'package:manhwamaniacs/app/boot_step.dart';
 import 'package:manhwamaniacs/app/font_licenses.dart';
@@ -14,6 +15,7 @@ import 'package:manhwamaniacs/core/config/startup_config.dart';
 import 'package:manhwamaniacs/core/error/error_reporter.dart';
 import 'package:manhwamaniacs/core/logging/app_logger.dart';
 import 'package:manhwamaniacs/core/network/interceptors/app_version_interceptor.dart';
+import 'package:manhwamaniacs/core/platform/app_lock.dart';
 import 'package:manhwamaniacs/core/platform/system_ui.dart';
 import 'package:manhwamaniacs/core/storage/preferences.dart';
 import 'package:manhwamaniacs/core/storage/secure_storage.dart';
@@ -100,24 +102,28 @@ Future<void> main() async {
   // The builder re-runs on every restart, so boot state (the mm.skin.* keys)
   // is read again and the new ProviderScope starts in the new skin.
   final apiUrlMemo = ApiUrlMemo(apiUrl);
+  appLock.start(prefs);
   runApp(
-    AppRestart(
-      builder: () {
-        final boot = SkinBoot.read(prefs);
-        return ProviderScope(
-          observers: [apiUrlMemo],
-          overrides: [
-            apiUrlMemo.scopeOverride,
-            authTokenReadTimeoutProvider.overrideWithValue(const Duration(seconds: 4)),
-            sharedPrefsProvider.overrideWithValue(prefs),
-            skinIdProvider.overrideWithValue(boot.skin),
-            returnRouteProvider.overrideWithValue(boot.returnRoute),
-            skinRestartCarriesSessionProvider.overrideWithValue(boot.carrySession),
-            audioHandlerProvider.overrideWithValue(handler),
-          ],
-          child: const SkinApp(),
-        );
-      },
+    AppLockGate(
+      lock: appLock,
+      child: AppRestart(
+        builder: () {
+          final boot = SkinBoot.read(prefs);
+          return ProviderScope(
+            observers: [apiUrlMemo],
+            overrides: [
+              apiUrlMemo.scopeOverride,
+              authTokenReadTimeoutProvider.overrideWithValue(const Duration(seconds: 4)),
+              sharedPrefsProvider.overrideWithValue(prefs),
+              skinIdProvider.overrideWithValue(boot.skin),
+              returnRouteProvider.overrideWithValue(boot.returnRoute),
+              skinRestartCarriesSessionProvider.overrideWithValue(boot.carrySession),
+              audioHandlerProvider.overrideWithValue(handler),
+            ],
+            child: const SkinApp(),
+          );
+        },
+      ),
     ),
   );
 }

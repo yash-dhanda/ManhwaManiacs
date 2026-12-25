@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:manhwamaniacs/core/keyboard/shortcut_registry.dart';
+import 'package:manhwamaniacs/core/platform/app_lock.dart';
 
 /// `g 1`..`g 12` / `g 0` targets (cinematic 8.0.6).
 const Map<int, String> gTargets = {
@@ -192,7 +193,8 @@ class GSequenceController extends ChangeNotifier {
       k == LogicalKeyboardKey.metaRight;
 
   bool _onKey(KeyEvent e) {
-    if (e is! KeyDownEvent) return false;
+    // A keyboard handler hears keys without focus, so the lock has to be asked.
+    if (e is! KeyDownEvent || appLock.locked) return false;
     if (_isModifier(e.logicalKey)) return false;
     if (!enabled()) {
       if (machine.phase != GPhase.idle) _finish(null);

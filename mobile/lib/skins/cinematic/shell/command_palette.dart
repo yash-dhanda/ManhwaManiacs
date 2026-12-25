@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:manhwamaniacs/core/keyboard/fuzzy_rank.dart';
+import 'package:manhwamaniacs/core/platform/app_lock.dart';
 import 'package:manhwamaniacs/features/auth/models/auth_state.dart';
 import 'package:manhwamaniacs/features/auth/providers/auth_controller.dart';
 import 'package:manhwamaniacs/features/content_mode/content_mode.dart';
@@ -303,7 +304,7 @@ class _CinePaletteState extends ConsumerState<CinePalette> {
   /// Keys while the palette is open: `Esc`, `mod+k`, `Enter`, `Up` / `Down` (wrapping), `Home` and
   /// `End`. A hardware handler, so they work whatever holds focus (the field claims `Esc`).
   bool _hw(KeyEvent e) {
-    if (e is KeyUpEvent) return false;
+    if (e is KeyUpEvent || appLock.locked) return false;
     final k = e.logicalKey;
     final rows = _rows;
     final n = rows.length;
