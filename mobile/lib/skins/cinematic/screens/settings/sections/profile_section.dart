@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:manhwamaniacs/features/auth/models/auth_state.dart';
 import 'package:manhwamaniacs/features/auth/providers/auth_controller.dart';
 import 'package:manhwamaniacs/features/profiles/providers/profiles_providers.dart';
+import 'package:manhwamaniacs/features/reader/providers/private_reading_provider.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_avatar.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_button.dart';
 import 'package:manhwamaniacs/skins/cinematic/primitives/cine_confirm_dialog.dart';
@@ -74,6 +75,13 @@ class ProfileSection extends ConsumerWidget {
       ),
       SizedBox(height: c.space3),
       SettingsLinkRow(id: 'history', label: 'Reading history', onTap: () => context.go(Routes.history())),
+      switchRow(
+        'private-reading',
+        'Private reading',
+        ref.watch(privateReadingProvider),
+        ref.read(privateReadingProvider.notifier).set,
+        description: 'Nothing you read is saved: no progress, history or statistics. On this phone, for every profile.',
+      ),
       // Not in the contract's SettingsSection, which the web client shares and has no such page.
       SettingsLinkRow(id: 'import', label: 'Import from Mihon or Tachiyomi', onTap: () => unawaited(context.push<void>('${Routes.settings()}/import'))),
       if (admin) SettingsLinkRow(id: 'status', label: 'System status', onTap: () => unawaited(context.push<void>(Routes.status()))),

@@ -89,6 +89,7 @@ final List<SettingsSectionDef> allSettingsSections = [
     SettingsRowSpec('switch-profile', 'Switch profile', keywords: ['persona', 'who is reading']),
     SettingsRowSpec('manage-profiles', 'Manage profiles', keywords: ['avatar', 'mood', 'edit profile']),
     SettingsRowSpec('history', 'Reading history', keywords: ['recently read']),
+    SettingsRowSpec('private-reading', 'Private reading', keywords: ['incognito', 'history', 'hide', 'progress']),
     SettingsRowSpec('import', 'Import from Mihon or Tachiyomi', keywords: ['tachibk', 'backup', 'restore', 'migrate', 'library']),
     SettingsRowSpec('status', 'System status', keywords: ['server health'], gate: RowGate.admin),
     SettingsRowSpec('security', 'Password & security', keywords: ['change password', 'sessions', 'devices', 'sign out everywhere']),
