@@ -93,6 +93,8 @@ final List<SettingsSectionDef> allSettingsSections = [
     SettingsRowSpec('import', 'Import from Mihon or Tachiyomi', keywords: ['tachibk', 'backup', 'restore', 'migrate', 'library']),
     SettingsRowSpec('status', 'System status', keywords: ['server health'], gate: RowGate.admin),
     SettingsRowSpec('security', 'Password & security', keywords: ['change password', 'sessions', 'devices', 'sign out everywhere']),
+    SettingsRowSpec('app-lock', 'Lock with Face ID', keywords: ['touch id', 'passcode', 'app lock', 'privacy'], gate: RowGate.ios),
+    SettingsRowSpec('app-lock-after', 'Lock after', keywords: ['face id', 'minutes', 'background'], gate: RowGate.ios),
     SettingsRowSpec('members', 'Members', keywords: ['accounts', 'users'], gate: RowGate.admin),
     SettingsRowSpec('sign-out', 'Sign out', keywords: ['log out']),
   ]),

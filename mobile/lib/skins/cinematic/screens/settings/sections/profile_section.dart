@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:manhwamaniacs/core/platform/app_lock.dart';
 import 'package:manhwamaniacs/features/auth/models/auth_state.dart';
 import 'package:manhwamaniacs/features/auth/providers/auth_controller.dart';
 import 'package:manhwamaniacs/features/profiles/providers/profiles_providers.dart';
@@ -92,6 +93,7 @@ class ProfileSection extends ConsumerWidget {
         if (admin) const CineCreditsRow(label: 'Role', value: 'ADMINISTRATOR'),
       ],
       SettingsLinkRow(id: 'security', label: 'Password & security', onTap: () => unawaited(context.push<void>(Routes.settings(SettingsSection.security)))),
+      if (ref.watch(appLockProvider).supported) _AppLockRows(ref.watch(appLockProvider)),
       if (admin) SettingsLinkRow(id: 'members', label: 'Members', onTap: () => unawaited(context.push<void>(Routes.settings(SettingsSection.members)))),
       SizedBox(height: c.space4),
       JumpRow(id: 'sign-out', child: Align(alignment: Alignment.centerLeft, child: CineButton(label: 'Sign out', variant: CineButtonVariant.destructive, size: CineButtonSize.sm, onPressed: () => unawaited(signOut())))),
@@ -99,3 +101,40 @@ class ProfileSection extends ConsumerWidget {
   }
 }
 
+/// The app's own lock, for this phone and every profile on it.
+class _AppLockRows extends StatelessWidget {
+  const _AppLockRows(this.lock);
+  final AppLock lock;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: lock,
+        builder: (context, _) {
+          final noPasscode = lock.support == AppLockSupport.none;
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            switchRow(
+              'app-lock',
+              switch (lock.support) {
+                AppLockSupport.touchId => 'Lock with Touch ID',
+                AppLockSupport.passcode => 'Lock with passcode',
+                _ => 'Lock with Face ID',
+              },
+              lock.enabled,
+              lock.setEnabled,
+              description: noPasscode ? 'This iPhone has no passcode. Set one in iPhone Settings first.' : 'Asks before the app shows anything, for every profile on this iPhone.',
+              // Without a passcode it can still be turned off, never on.
+              disabled: noPasscode && !lock.enabled,
+            ),
+            segmentedRow(
+              'app-lock-after',
+              'Lock after',
+              const ['Immediately', '1 minute', '5 minutes'],
+              AppLock.afterChoices.indexOf(lock.after),
+              (i) => unawaited(lock.setAfter(AppLock.afterChoices[i])),
+              description: 'How long the app may be in the background.',
+              disabled: !lock.enabled,
+            ),
+          ],);
+        },
+      );
+}
